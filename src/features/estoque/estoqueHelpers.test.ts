@@ -14,6 +14,7 @@ import {
   sugestaoCompra,
   validadeInfo,
   validadeProxima,
+  aceitaSomenteInteiro,
 } from './estoqueHelpers'
 import type { TaxonomiaRow } from '../../types/database'
 
@@ -208,5 +209,13 @@ describe('unidades soltas de pacote/fardo', () => {
     expect(rotuloSaldoEmbalagem(fardo(3.333))).toBe('3 fardos e 4 un (40 unidades)')
     expect(rotuloSaldoEmbalagem(fardo(1))).toBe('1 fardo (12 unidades)')
     expect(rotuloSaldoEmbalagem(fardo(1, null))).toBeNull()
+  })
+})
+
+describe('aceitaSomenteInteiro', () => {
+  it('só produto em Unidade exige número inteiro', () => {
+    expect(aceitaSomenteInteiro('Unidade')).toBe(true)
+    for (const u of ['Litro', 'Quilo', 'Grama', 'Mililitro', 'Caixa', 'Pacote', 'Fardo'] as const) expect(aceitaSomenteInteiro(u)).toBe(false)
+    expect(aceitaSomenteInteiro(undefined)).toBe(false)
   })
 })

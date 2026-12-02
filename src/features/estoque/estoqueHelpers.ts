@@ -256,3 +256,9 @@ export function rotuloSaldoEmbalagem(item: ItemEmbalagem): string | null {
   const base = s.soltas > 0 ? `${s.embalagens} ${plural} e ${s.soltas} un` : `${s.embalagens} ${plural}`
   return `${base} (${s.totalUnidades} unidades)`
 }
+
+// Produto contado em "Unidade" (garrafa, frasco…) só tem saldo inteiro.
+// Fardo/pacote/caixa podem ter fração (unidades soltas); Litro/Quilo também.
+export function aceitaSomenteInteiro(unidade: EstoqueItemRow['unidade'] | undefined | null): boolean {
+  return unidade === 'Unidade'
+}

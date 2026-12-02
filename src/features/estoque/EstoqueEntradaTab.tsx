@@ -4,7 +4,7 @@ import { isFullAdmin, useAuthStore } from '../../store/authStore'
 import { isoDate } from '../../lib/date'
 import { supabase } from '../../lib/supabaseClient'
 import { visibleCategorias } from './estoqueAccess'
-import { embalagensPorUnidadesSoltas, ordenarPorTitulo, podeMexerEmUnidadesSoltas, rotuloSaldoEmbalagem } from './estoqueHelpers'
+import { aceitaSomenteInteiro, embalagensPorUnidadesSoltas, ordenarPorTitulo, podeMexerEmUnidadesSoltas, rotuloSaldoEmbalagem } from './estoqueHelpers'
 import { ModoQuantidadeEmbalagem, type ModoQuantidade } from './ModoQuantidadeEmbalagem'
 import { ESTOQUE_ITENS_KEY, ESTOQUE_MOVIMENTOS_KEY, useEstoqueItens } from './useEstoque'
 import type { EstoqueCategoria } from '../../types/database'
@@ -48,8 +48,9 @@ export function EstoqueEntradaTab({ onIrParaCadastro }: { onIrParaCadastro?: () 
 
   // Fardo/pacote/caixa: dá pra somar em unidades soltas (convertidas em fração de embalagem).
   const soltasAtivo = !!produtoSelecionado && podeMexerEmUnidadesSoltas(produtoSelecionado) && modo === 'soltas'
+  const inteiro = aceitaSomenteInteiro(produtoSelecionado?.unidade)
   const quantidadeNum = soltasAtivo ? (embalagensPorUnidadesSoltas(produtoSelecionado, Number(quantidade), 1) ?? 0) : Number(quantidade)
-  const isValid = !!setor && !!produtoSelecionado && quantidadeNum > 0 && !!data
+  const isValid = !!setor && !!produtoSelecionado && quantidadeNum > 0 && (!inteiro || Number.isInteger(quantidadeNum)) && !!data
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -158,8 +159,8 @@ export function EstoqueEntradaTab({ onIrParaCadastro }: { onIrParaCadastro?: () 
             <label>{soltasAtivo ? 'Unidades soltas *' : 'Quantidade *'}</label>
             <input
               type="number"
-              min={soltasAtivo ? 1 : 0.001}
-              step={soltasAtivo ? 1 : 'any'}
+              min={soltasAtivo || inteiro ? 1 : 0.001}
+              step={soltasAtivo || inteiro ? 1 : 'any'}
               value={quantidade}
               onChange={(e) => setQuantidade(e.target.value)}
               required

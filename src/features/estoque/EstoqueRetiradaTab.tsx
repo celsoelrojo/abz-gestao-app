@@ -12,6 +12,7 @@ import {
   estoqueQuantidadeLabel,
   filtrarPorCategoria,
   ordenarPorTitulo,
+  aceitaSomenteInteiro,
   podeMexerEmUnidadesSoltas,
   embalagensPorUnidadesSoltas,
   rotuloSaldoEmbalagem,
@@ -66,10 +67,11 @@ export function EstoqueRetiradaTab() {
   // Fardo/pacote/caixa: dá pra tirar unidades soltas (convertidas em fração de embalagem).
   const soltasAtivo = !!item && podeMexerEmUnidadesSoltas(item) && modo === 'soltas'
   const soltasNum = Number(quantidade)
+  const inteiro = aceitaSomenteInteiro(item?.unidade)
   const quantidadeNum = soltasAtivo ? (embalagensPorUnidadesSoltas(item, soltasNum, -1) ?? 0) : soltasNum
   const saldoPrevisto = (item?.quantidade ?? 0) - (quantidadeNum || 0)
   const excedeSaldo = soltasAtivo ? soltasNum > (saldoEmbalagemESoltas(item)?.totalUnidades ?? 0) : !!item && saldoPrevisto < 0
-  const isValid = !!item && quantidadeNum > 0 && !!motivo && !excedeSaldo
+  const isValid = !!item && quantidadeNum > 0 && (!inteiro || Number.isInteger(quantidadeNum)) && !!motivo && !excedeSaldo
 
   const historico = useMemo(
     () =>
@@ -204,8 +206,8 @@ export function EstoqueRetiradaTab() {
           <label>{soltasAtivo ? 'Unidades soltas retiradas *' : `Quantidade retirada * ${item ? `(${item.unidade})` : ''}`}</label>
           <input
             type="number"
-            min={soltasAtivo ? 1 : 0.001}
-            step={soltasAtivo ? 1 : 'any'}
+            min={soltasAtivo || inteiro ? 1 : 0.001}
+            step={soltasAtivo || inteiro ? 1 : 'any'}
             value={quantidade}
             onChange={(e) => setQuantidade(e.target.value)}
             required

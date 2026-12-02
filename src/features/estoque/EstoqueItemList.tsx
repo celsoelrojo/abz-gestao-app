@@ -10,6 +10,7 @@ import {
   estoqueVolumeLabel,
   estoqueVolumeTotal,
   formatValidadeRotulo,
+  aceitaSomenteInteiro,
   ordenarPorTitulo,
   validadeInfo,
   validadeProxima,
@@ -190,7 +191,8 @@ function AjustarQuantidadeModal({
 
   const novaNum = Number(novaQuantidade)
   const diferenca = novaNum - item.quantidade
-  const isValid = novaQuantidade.trim() !== '' && novaNum >= 0 && diferenca !== 0
+  const inteiro = aceitaSomenteInteiro(item.unidade)
+  const isValid = novaQuantidade.trim() !== '' && novaNum >= 0 && diferenca !== 0 && (!inteiro || Number.isInteger(novaNum))
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -223,7 +225,7 @@ function AjustarQuantidadeModal({
             <input
               type="number"
               min="0"
-              step="any"
+              step={inteiro ? 1 : 'any'}
               autoFocus
               value={novaQuantidade}
               onChange={(e) => setNovaQuantidade(e.target.value)}

@@ -25,6 +25,7 @@ export function FichasProducaoConsultaTab() {
   )
 
   const [busca, setBusca] = useState('')
+  const [filtroSetor, setFiltroSetor] = useState<Setor | 'Todos'>('Todos')
   const [categoriaFiltro, setCategoriaFiltro] = useState('Todas')
   const [detalhe, setDetalhe] = useState<FichaProducaoRow | null>(null)
 
@@ -38,10 +39,11 @@ export function FichasProducaoConsultaTab() {
     () =>
       (data ?? [])
         .filter((f) => f.status === 'publicada' && visibleSetores.includes(f.setor as Setor))
+        .filter((f) => filtroSetor === 'Todos' || f.setor === filtroSetor)
         .filter((f) => categoriaFiltro === 'Todas' || f.categoria === categoriaFiltro)
         .filter((f) => !busca.trim() || f.nome.toLowerCase().includes(busca.trim().toLowerCase()))
         .sort((a, b) => a.nome.localeCompare(b.nome)),
-    [data, visibleSetores, categoriaFiltro, busca],
+    [data, visibleSetores, filtroSetor, categoriaFiltro, busca],
   )
 
   return (
@@ -51,6 +53,19 @@ export function FichasProducaoConsultaTab() {
           <label>Buscar</label>
           <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Nome da ficha..." />
         </div>
+        {visibleSetores.length > 1 && (
+          <div className="field">
+            <label>Setor</label>
+            <select value={filtroSetor} onChange={(e) => setFiltroSetor(e.target.value as Setor | 'Todos')}>
+              <option value="Todos">Todos</option>
+              {visibleSetores.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <div className="field">
           <label>Categoria</label>
           <select value={categoriaFiltro} onChange={(e) => setCategoriaFiltro(e.target.value)}>

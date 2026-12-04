@@ -116,3 +116,10 @@ export function buildHistoricoEntries(
   }
   return entries
 }
+
+// "Concluídas": reservas de dias que já passaram e também as canceladas, assim
+// que são canceladas (não fazem mais parte da agenda). Só a lista muda — a
+// reserva segue com o status Cancelada, que capacidade e avisos usam.
+export function reservaEhConcluida(r: { data: string; status: ReservaStatus }, hojeIso: string): boolean {
+  return r.data < hojeIso || r.status === 'cancelada'
+}

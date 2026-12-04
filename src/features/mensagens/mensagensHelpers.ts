@@ -3,19 +3,16 @@ import { formatValidadeRotulo, validadeInfo } from '../estoque/estoqueHelpers'
 // Espelha reservasHojeResumoTexto() do protótipo (script.js:2970-2979) —
 // visível pra qualquer perfil (não só quem gerencia Reservas), por isso vem
 // de um RPC agregado (reservas_hoje_resumo) em vez de ler a tabela direto.
-export function reservasResumoTexto(almoco: number, noite: number): string | null {
-  if (!almoco && !noite) return null
-  const pessoas = (n: number) => `${n} ${n === 1 ? 'pessoa reservada' : 'pessoas reservadas'}`
-  if (almoco && noite) return `Hoje teremos ${pessoas(almoco)} para o almoço e ${noite} para a noite conosco.`
-  if (almoco) return `Hoje teremos ${pessoas(almoco)} para o almoço conosco.`
-  return `Hoje teremos ${pessoas(noite)} para a noite conosco.`
+export function reservasResumoTexto(noite: number): string | null {
+  if (!noite) return null
+  return `Hoje teremos ${noite} ${noite === 1 ? 'pessoa reservada' : 'pessoas reservadas'} para a noite conosco.`
 }
 
 // Espelha freelancersHojeResumoCozinha() (script.js:6243-6252) — só
 // Cozinha/Gestor de Cozinha veem (checado pelo chamador, não aqui).
-export function freelancersResumoTexto(almoco: number, noite: number): string | null {
-  if (!almoco && !noite) return null
-  return `Freelancers no Almoço: ${almoco}. Freelancers na Noite: ${noite}.`
+export function freelancersResumoTexto(noite: number): string | null {
+  if (!noite) return null
+  return `Freelancers na Noite: ${noite}.`
 }
 
 // Aviso "Mercadoria a receber hoje" — pedidos_compra com data_entrega = hoje

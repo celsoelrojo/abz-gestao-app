@@ -11,11 +11,12 @@ import {
   useResponsaveisDisponiveis,
 } from './useChecklistTasks'
 import { VINCULO_TIPOS, useVinculoOptions, type VinculoTipo } from '../../lib/vinculo'
+import { RESERVA_PERIODOS } from '../reservas/reservaConstants'
 import type { ChecklistTaskRow, Periodicidade, ReservaPeriodo, Setor, Weekday } from '../../types/database'
 
 const ALL_WEEKDAYS: Weekday[] = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo']
 const PERIODICIDADES: Periodicidade[] = ['A cada turno', 'Diária', 'Semanal', 'Quinzenal', 'Mensal', 'Única']
-const TURNOS: ReservaPeriodo[] = ['Almoço', 'Noite']
+const TURNOS: ReservaPeriodo[] = RESERVA_PERIODOS
 const SEMANA_MES_OPTIONS: { value: string; label: string }[] = [
   { value: '1', label: '1ª' },
   { value: '2', label: '2ª' },
@@ -192,7 +193,9 @@ function TaskFormModal({
   const [title, setTitle] = useState(task?.title ?? '')
   const [description, setDescription] = useState(task?.description ?? '')
   const [responsavelId, setResponsavelId] = useState(task?.responsavel_id ?? '')
-  const [turno, setTurno] = useState<ReservaPeriodo | ''>(task?.turno ?? '')
+  // Só há um turno (Noite): ele já vem escolhido e o campo some.
+  const opcoesTurno = task?.turno && !TURNOS.includes(task.turno) ? [task.turno, ...TURNOS] : TURNOS
+  const [turno, setTurno] = useState<ReservaPeriodo | ''>(task?.turno ?? (TURNOS.length === 1 ? TURNOS[0] : ''))
   const [periodicidade, setPeriodicidade] = useState<Periodicidade>(task?.periodicidade ?? 'Diária')
   const [dias, setDias] = useState<Weekday[]>(task?.dias ?? [])
   const [semanasDoMes, setSemanasDoMes] = useState<string[]>(task?.semanas_do_mes ?? [])
@@ -369,19 +372,21 @@ function TaskFormModal({
             </div>
           )}
 
-          <div className="field">
-            <label>Turno *</label>
-            <select value={turno} onChange={(e) => setTurno(e.target.value as ReservaPeriodo)} required>
-              <option value="" disabled>
-                Selecione...
-              </option>
-              {TURNOS.map((t) => (
-                <option key={t} value={t}>
-                  {t}
+          {opcoesTurno.length > 1 && (
+            <div className="field">
+              <label>Turno *</label>
+              <select value={turno} onChange={(e) => setTurno(e.target.value as ReservaPeriodo)} required>
+                <option value="" disabled>
+                  Selecione...
                 </option>
-              ))}
-            </select>
-          </div>
+                {opcoesTurno.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {needsSemanaMes && (
             <div className="field">

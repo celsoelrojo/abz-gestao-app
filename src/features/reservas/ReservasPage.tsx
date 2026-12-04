@@ -3,8 +3,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { isManager, useAuthStore } from '../../store/authStore'
 import { Icon } from '../../components/Icon'
 import { formatWeekdayLong, isoDate, weekdayNameForDate } from '../../lib/date'
-import { RESERVA_PERIODOS, RESERVA_STATUS, RESERVA_STATUS_BADGE_CLASS, RESERVA_STATUS_LABELS } from './reservaConstants'
-import { groupReservasByData } from './reservaHelpers'
+import { RESERVA_PERIODOS, RESERVA_PERIODOS_TODOS, RESERVA_STATUS, RESERVA_STATUS_BADGE_CLASS, RESERVA_STATUS_LABELS } from './reservaConstants'
+import { groupReservasByData, reservaEhConcluida } from './reservaHelpers'
 import { formatarWhatsapp } from './whatsapp'
 import { RESERVAS_KEY, useReservaCapacidade, useReservas, useReservasRealtime } from './useReservas'
 import { ReservaFormModal } from './ReservaFormModal'
@@ -14,7 +14,8 @@ import type { ReservaPeriodo, ReservaRow, ReservaStatus } from '../../types/data
 // "No dia posterior ao da reserva, ela sai da agenda e vira reserva
 // concluída" (pedido do usuário) — é só um corte por data no client, a
 // reserva continua a mesma linha no banco. `data >= hoje` fica na Agenda;
-// `data < hoje` vai pro histórico ("Concluídas").
+// `data < hoje` vai pro histórico ("Concluídas"). Reserva cancelada também
+// vai direto pra Concluídas, sem esperar o dia passar.
 const hojeIso = isoDate(new Date())
 
 export function ReservasPage() {
@@ -46,8 +47,15 @@ export function ReservasPage() {
       .filter((r) => filtroStatus === 'Todos' || r.status === filtroStatus)
   }, [reservas, busca, filtroData, filtroPeriodo, filtroStatus])
 
-  const agenda = useMemo(() => filtradas.filter((r) => r.data >= hojeIso), [filtradas])
-  const concluidas = useMemo(() => filtradas.filter((r) => r.data < hojeIso), [filtradas])
+  const agenda = useMemo(() => filtradas.filter((r) => !reservaEhConcluida(r, hojeIso)), [filtradas])
+  const concluidas = useMemo(() => filtradas.filter((r) => reservaEhConcluida(r, hojeIso)), [filtradas])
+
+  // Período: só aparece o filtro se houver mais de uma opção (reservas antigas
+  // de Almoço continuam existindo e continuam visíveis).
+  const periodosDoFiltro = useMemo(
+    () => RESERVA_PERIODOS_TODOS.filter((p) => RESERVA_PERIODOS.includes(p) || (reservas ?? []).some((r) => r.periodo === p)),
+    [reservas],
+  )
 
   const grupos = useMemo(() => {
     const g = groupReservasByData(aba === 'agenda' ? agenda : concluidas)
@@ -113,14 +121,16 @@ export function ReservasPage() {
       <div className="reserva-filters">
         <input type="text" placeholder="Buscar por nome do cliente..." value={busca} onChange={(e) => setBusca(e.target.value)} />
         <input type="date" value={filtroData} onChange={(e) => setFiltroData(e.target.value)} />
-        <select value={filtroPeriodo} onChange={(e) => setFiltroPeriodo(e.target.value as ReservaPeriodo | 'Todos')}>
-          <option value="Todos">Todos os períodos</option>
-          {RESERVA_PERIODOS.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </select>
+        {periodosDoFiltro.length > 1 && (
+          <select value={filtroPeriodo} onChange={(e) => setFiltroPeriodo(e.target.value as ReservaPeriodo | 'Todos')}>
+            <option value="Todos">Todos os períodos</option>
+            {periodosDoFiltro.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
+        )}
         <select value={filtroStatus} onChange={(e) => setFiltroStatus(e.target.value as ReservaStatus | 'Todos')}>
           <option value="Todos">Todos os status</option>
           {RESERVA_STATUS.map((s) => (
@@ -150,7 +160,7 @@ export function ReservasPage() {
           <div className="reserva-day-card" key={grupo.data}>
             <div className="reserva-day-header">{formatWeekdayLong(data, weekdayNameForDate(data))}</div>
             <div className="reserva-day-periodos">
-              {RESERVA_PERIODOS.filter((p) => grupo.porPeriodo[p].length > 0).map((p) => (
+              {RESERVA_PERIODOS_TODOS.filter((p) => grupo.porPeriodo[p].length > 0).map((p) => (
                 <div className="reserva-slot" key={p}>
                   <div className="reserva-slot-header">
                     <span className="reserva-slot-periodo">{p}</span>

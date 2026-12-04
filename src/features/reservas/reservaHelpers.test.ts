@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildHistoricoEntries, groupReservasByData, reservaFormError, reservaSlotStats } from './reservaHelpers'
+import { buildHistoricoEntries, groupReservasByData, reservaFormError, reservaSlotStats, reservaEhConcluida } from './reservaHelpers'
 import type { ReservaComoSlot } from './reservaHelpers'
 
 function makeSlot(overrides: Partial<ReservaComoSlot>): ReservaComoSlot {
@@ -146,5 +146,18 @@ describe('buildHistoricoEntries', () => {
       'now',
     )
     expect(entries).toEqual([])
+  })
+})
+
+describe('reservaEhConcluida', () => {
+  it('dia passado vai pra Concluídas', () => {
+    expect(reservaEhConcluida({ data: '2026-12-01', status: 'confirmada' }, '2026-12-04')).toBe(true)
+  })
+  it('reserva futura ou de hoje fica na Agenda', () => {
+    expect(reservaEhConcluida({ data: '2026-12-04', status: 'confirmada' }, '2026-12-04')).toBe(false)
+    expect(reservaEhConcluida({ data: '2026-12-10', status: 'pendente' }, '2026-12-04')).toBe(false)
+  })
+  it('cancelada vai pra Concluídas na hora, mesmo sendo futura', () => {
+    expect(reservaEhConcluida({ data: '2026-12-10', status: 'cancelada' }, '2026-12-04')).toBe(true)
   })
 })

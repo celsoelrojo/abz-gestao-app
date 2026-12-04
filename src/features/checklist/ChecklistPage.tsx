@@ -7,6 +7,7 @@ import { useDiaOperacional } from '../../lib/useDiaOperacional'
 import { supabase } from '../../lib/supabaseClient'
 import { toPrinterConfig } from '../../lib/printing/mappers'
 import { enqueuePrintJob } from '../../lib/printing/printQueue'
+import { SetorFiltroSelect } from '../../components/SetorFiltroSelect'
 import { useEstoqueItens } from '../estoque/useEstoque'
 import { useFichasProducao } from '../fichas/useFichasProducao'
 import { findOverdueInfo, getUpcomingDays, getWeekDates, isTaskScheduledOn } from './scheduling'
@@ -95,9 +96,14 @@ export function ChecklistPage() {
   )
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [manageOpen, setManageOpen] = useState(false)
+  // Filtro de setor da tela inteira (só quem enxerga mais de um setor).
+  const [filtroSetor, setFiltroSetor] = useState<Setor | 'Todos'>('Todos')
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  const visibleTasks = useMemo(() => (tasks ?? []).filter((t) => !t.freelancer_pagamento), [tasks])
+  const visibleTasks = useMemo(
+    () => (tasks ?? []).filter((t) => !t.freelancer_pagamento && (filtroSetor === 'Todos' || t.setor === filtroSetor)),
+    [tasks, filtroSetor],
+  )
 
   const conclusaoByKey = useMemo(() => {
     const map = new Map<string, ChecklistConclusaoRow>()
@@ -148,9 +154,9 @@ export function ChecklistPage() {
   const freelancerPagamentoTasks = useMemo(
     () =>
       (tasks ?? [])
-        .filter((t) => t.freelancer_pagamento && t.active)
+        .filter((t) => t.freelancer_pagamento && t.active && (filtroSetor === 'Todos' || t.setor === filtroSetor))
         .sort((a, b) => (a.data_unica ?? '').localeCompare(b.data_unica ?? '')),
-    [tasks],
+    [tasks, filtroSetor],
   )
   const overdueByFreelancerTaskId = useMemo(() => {
     const map = new Map<number, { missedDate: string; daysLate: number }>()
@@ -365,6 +371,7 @@ export function ChecklistPage() {
         <div>
           <h2 className="page-title">Checklist Diário</h2>
           <p className="page-subtitle">Hoje · {weekdayNameForDate(today)}</p>
+          {showSetorBadges && <SetorFiltroSelect value={filtroSetor} onChange={setFiltroSetor} setores={SETORES} />}
         </div>
         {canManage && (
           <button className="btn btn-primary" onClick={() => setManageOpen(true)}>

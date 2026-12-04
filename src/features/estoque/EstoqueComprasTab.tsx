@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react'
 import { isFullAdmin, useAuthStore } from '../../store/authStore'
+import { SetorFiltroSelect } from '../../components/SetorFiltroSelect'
 import { CotacaoEditor } from './CotacaoEditor'
 import { itemDeCotacao, novaCotacaoVazia, tituloPadrao, type CotacaoEstado } from './cotacaoHelpers'
 import { visibleCategorias } from './estoqueAccess'
 import { agruparPorCampo, estoqueQuantidadeLabel, ordenarPorTitulo, precisaComprar, sugestaoCompra } from './estoqueHelpers'
 import { useEstoqueItens } from './useEstoque'
+import type { EstoqueCategoria } from '../../types/database'
 
 // 100% derivada do saldo médio configurado — nunca escreve no Estoque Atual,
 // só reflete o saldo até uma entrada real ser registrada em "Dar Entrada no
@@ -18,10 +20,14 @@ export function EstoqueComprasTab() {
   const { data: itens, isLoading } = useEstoqueItens()
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set())
   const [cotacao, setCotacao] = useState<CotacaoEstado | null>(null)
+  const [filtroSetor, setFiltroSetor] = useState<EstoqueCategoria | 'Todos'>('Todos')
 
   const sugeridos = useMemo(
-    () => (itens ?? []).filter((it) => setores.includes(it.categoria) && precisaComprar(it)),
-    [itens, setores],
+    () =>
+      (itens ?? []).filter(
+        (it) => setores.includes(it.categoria) && (filtroSetor === 'Todos' || it.categoria === filtroSetor) && precisaComprar(it),
+      ),
+    [itens, setores, filtroSetor],
   )
   const grupos = useMemo(() => agruparPorCampo(sugeridos, (it) => it.produto_categoria, 'Sem categoria'), [sugeridos])
 
@@ -48,6 +54,7 @@ export function EstoqueComprasTab() {
       <h3 className="page-title" style={{ marginBottom: 16 }}>
         Lista de Compras
       </h3>
+      {setores.length > 1 && <SetorFiltroSelect value={filtroSetor} onChange={setFiltroSetor} setores={setores} />}
       {podeCotar && sugeridos.length > 0 && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 16 }}>
           <button type="button" className="btn btn-ghost" onClick={() => setSelecionados(todosMarcados ? new Set() : new Set(sugeridos.map((it) => it.id)))}>

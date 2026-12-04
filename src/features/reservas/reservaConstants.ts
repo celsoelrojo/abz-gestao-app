@@ -1,6 +1,10 @@
 import type { ReservaPeriodo, ReservaStatus } from '../../types/database'
 
-export const RESERVA_PERIODOS: ReservaPeriodo[] = ['Almoço', 'Noite']
+// Períodos que se pode escolher hoje: o bar só abre à noite.
+export const RESERVA_PERIODOS: ReservaPeriodo[] = ['Noite']
+// Todos os valores que existem no banco — reservas antigas de Almoço continuam
+// aparecendo no histórico, só não dá mais pra criar novas.
+export const RESERVA_PERIODOS_TODOS: ReservaPeriodo[] = ['Almoço', 'Noite']
 
 export const RESERVA_STATUS: ReservaStatus[] = [
   'pendente',

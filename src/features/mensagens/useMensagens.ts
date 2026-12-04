@@ -42,9 +42,8 @@ export function useReservasResumoHoje() {
     queryFn: async () => {
       const { data, error } = await supabase.rpc('reservas_hoje_resumo')
       if (error) throw error
-      const almoco = data.find((d) => d.periodo === 'Almoço')?.total_pessoas ?? 0
       const noite = data.find((d) => d.periodo === 'Noite')?.total_pessoas ?? 0
-      return { almoco: Number(almoco), noite: Number(noite) }
+      return { noite: Number(noite) }
     },
   })
 }
@@ -64,10 +63,7 @@ export function useFreelancersResumoHoje(enabled: boolean) {
         .eq('data', hoje)
         .eq('setor', 'Cozinha')
       if (error) throw error
-      return {
-        almoco: data.filter((d) => d.periodo === 'Almoço').length,
-        noite: data.filter((d) => d.periodo === 'Noite').length,
-      }
+      return { noite: data.filter((d) => d.periodo === 'Noite').length }
     },
   })
 }

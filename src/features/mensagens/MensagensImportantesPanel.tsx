@@ -52,9 +52,9 @@ export function MensagensImportantesPanel() {
     return estoqueValidadeTexto(proximos, todayIso)
   }, [canManage, itens, setores])
 
-  const reservasText = reservasResumo ? reservasResumoTexto(reservasResumo.almoco, reservasResumo.noite) : null
+  const reservasText = reservasResumo ? reservasResumoTexto(reservasResumo.noite) : null
   const freelancersText =
-    isCozinha && freelancersResumo ? freelancersResumoTexto(freelancersResumo.almoco, freelancersResumo.noite) : null
+    isCozinha && freelancersResumo ? freelancersResumoTexto(freelancersResumo.noite) : null
   const pedidosReceberText = pedidosHoje ? pedidosAReceberTexto(pedidosHoje.map((p) => p.fornecedor)) : null
 
   const [manageOpen, setManageOpen] = useState(false)

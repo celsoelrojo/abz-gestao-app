@@ -1,3 +1,4 @@
+import { RESERVA_PERIODOS } from './reservaConstants'
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabaseClient'
@@ -36,7 +37,7 @@ export function ReservaCapacidadeModal({ onClose }: { onClose: () => void }) {
         </div>
         <div className="modal-body">
           {isLoading && <div className="empty-state">Carregando…</div>}
-          {capacidades?.map((c) => (
+          {capacidades?.filter((c) => RESERVA_PERIODOS.includes(c.periodo)).map((c) => (
             <CapacidadeRow key={c.periodo} periodo={c.periodo} valorAtual={c.capacidade} saving={saving === c.periodo} onSave={handleSave} />
           ))}
           <p className="field-hint">

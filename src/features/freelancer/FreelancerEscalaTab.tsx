@@ -6,10 +6,12 @@ import { isoDate, formatWeekdayLong, weekdayNameForDate } from '../../lib/date'
 import { getWeekDates } from '../checklist/scheduling'
 import { FREELANCER_ESCALAS_KEY, useFreelancerEscalas, useFreelancers } from './useFreelancers'
 import { EscalaFormModal } from './EscalaFormModal'
+import { RESERVA_PERIODOS_TODOS } from '../reservas/reservaConstants'
 import type { FreelancerEscalaRow, ReservaPeriodo, Setor } from '../../types/database'
 
 const SETORES: Setor[] = ['Bar', 'Cozinha', 'Salão']
-const PERIODOS: ReservaPeriodo[] = ['Almoço', 'Noite']
+// Escalas antigas de Almoço continuam na lista; só não dá mais pra criar novas.
+const PERIODOS: ReservaPeriodo[] = RESERVA_PERIODOS_TODOS
 
 const today = new Date()
 const todayIso = isoDate(today)

@@ -2,10 +2,11 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabaseClient'
 import { isoDate } from '../../lib/date'
 import { useFreelancers } from './useFreelancers'
+import { RESERVA_PERIODOS } from '../reservas/reservaConstants'
 import type { FreelancerEscalaRow, ReservaPeriodo, Setor } from '../../types/database'
 
 const SETORES: Setor[] = ['Bar', 'Cozinha', 'Salão']
-const PERIODOS: ReservaPeriodo[] = ['Almoço', 'Noite']
+const PERIODOS: ReservaPeriodo[] = RESERVA_PERIODOS
 
 export function EscalaFormModal({
   escala,
@@ -23,7 +24,8 @@ export function EscalaFormModal({
   const [freelancerId, setFreelancerId] = useState(escala?.freelancer_id ?? '')
   const [data, setData] = useState(escala?.data ?? isoDate(new Date()))
   const [setor, setSetor] = useState<Setor>(escala?.setor ?? 'Bar')
-  const [periodo, setPeriodo] = useState<ReservaPeriodo>(escala?.periodo ?? 'Almoço')
+  const periodosForm = escala && !PERIODOS.includes(escala.periodo) ? [escala.periodo, ...PERIODOS] : PERIODOS
+  const [periodo, setPeriodo] = useState<ReservaPeriodo>(escala?.periodo ?? PERIODOS[0])
   const [horaInicio, setHoraInicio] = useState(escala?.hora_inicio ?? '')
   const [horaFim, setHoraFim] = useState(escala?.hora_fim ?? '')
   const [valorPagamento, setValorPagamento] = useState(escala?.valor_pagamento?.toString() ?? '')
@@ -108,16 +110,18 @@ export function EscalaFormModal({
                 ))}
               </select>
             </div>
-            <div className="field">
-              <label>Período *</label>
-              <select value={periodo} onChange={(e) => setPeriodo(e.target.value as ReservaPeriodo)}>
-                {PERIODOS.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {periodosForm.length > 1 && (
+              <div className="field">
+                <label>Período *</label>
+                <select value={periodo} onChange={(e) => setPeriodo(e.target.value as ReservaPeriodo)}>
+                  {periodosForm.map((p) => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
           <div className="field-row">
             <div className="field">

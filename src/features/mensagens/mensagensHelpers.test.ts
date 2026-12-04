@@ -8,29 +8,23 @@ import {
 } from './mensagensHelpers'
 
 describe('reservasResumoTexto', () => {
-  it('null quando não há reservas em nenhum período', () => {
-    expect(reservasResumoTexto(0, 0)).toBeNull()
-  })
-  it('só almoço', () => {
-    expect(reservasResumoTexto(5, 0)).toBe('Hoje teremos 5 pessoas reservadas para o almoço conosco.')
+  it('null quando não há reservas', () => {
+    expect(reservasResumoTexto(0)).toBeNull()
   })
   it('singular quando é 1 pessoa', () => {
-    expect(reservasResumoTexto(1, 0)).toBe('Hoje teremos 1 pessoa reservada para o almoço conosco.')
+    expect(reservasResumoTexto(1)).toBe('Hoje teremos 1 pessoa reservada para a noite conosco.')
   })
-  it('só noite', () => {
-    expect(reservasResumoTexto(0, 8)).toBe('Hoje teremos 8 pessoas reservadas para a noite conosco.')
-  })
-  it('almoço e noite juntos', () => {
-    expect(reservasResumoTexto(5, 8)).toBe('Hoje teremos 5 pessoas reservadas para o almoço e 8 para a noite conosco.')
+  it('plural', () => {
+    expect(reservasResumoTexto(8)).toBe('Hoje teremos 8 pessoas reservadas para a noite conosco.')
   })
 })
 
 describe('freelancersResumoTexto', () => {
-  it('null quando não há freelancers em nenhum período', () => {
-    expect(freelancersResumoTexto(0, 0)).toBeNull()
+  it('null quando não há freelancers', () => {
+    expect(freelancersResumoTexto(0)).toBeNull()
   })
-  it('formata os dois períodos', () => {
-    expect(freelancersResumoTexto(2, 1)).toBe('Freelancers no Almoço: 2. Freelancers na Noite: 1.')
+  it('formata a noite', () => {
+    expect(freelancersResumoTexto(1)).toBe('Freelancers na Noite: 1.')
   })
 })
 

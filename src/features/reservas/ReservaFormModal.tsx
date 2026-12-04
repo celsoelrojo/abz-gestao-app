@@ -26,7 +26,7 @@ export function ReservaFormModal({
   const [nomeCliente, setNomeCliente] = useState(reserva?.nome_cliente ?? '')
   const [quantidadePessoas, setQuantidadePessoas] = useState(reserva?.quantidade_pessoas?.toString() ?? '')
   const [data, setData] = useState(reserva?.data ?? '')
-  const [horario, setHorario] = useState(reserva?.horario?.slice(0, 5) ?? '')
+  const [horario, setHorario] = useState(reserva?.horario?.slice(0, 5) ?? '20:00')
   const [periodo, setPeriodo] = useState<ReservaPeriodo>(reserva?.periodo ?? RESERVA_PERIODOS[0])
   // Reserva antiga de Almoço ainda mostra o período dela; as novas só têm Noite (e então nem há o que escolher).
   const periodosForm = reserva && !RESERVA_PERIODOS.includes(reserva.periodo) ? [reserva.periodo, ...RESERVA_PERIODOS] : RESERVA_PERIODOS

@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { isFullAdmin, isManager, useAuthStore } from '../../store/authStore'
 import { confirmar } from '../../store/confirmStore'
+import { mensagemDeErro } from '../../lib/mensagemDeErro'
 import { formatDateBR, formatWeekdayLong, isoDate, weekdayNameForDate } from '../../lib/date'
 import { useDiaOperacional } from '../../lib/useDiaOperacional'
 import { supabase } from '../../lib/supabaseClient'
@@ -254,7 +255,7 @@ export function ChecklistPage() {
       // saldo insuficiente de um ingrediente) ficava só como unhandled
       // rejection no console — a tarefa simplesmente não marcava como
       // concluída e nada acontecia no Estoque, sem nenhum aviso na tela.
-      window.alert(err instanceof Error ? err.message : 'Erro ao concluir a tarefa.')
+      window.alert(mensagemDeErro(err, 'Erro ao concluir a tarefa.'))
     } finally {
       setBusyKey(null)
     }
@@ -313,7 +314,7 @@ export function ChecklistPage() {
         await uncompleteTask(task.id, dateIso)
         await refetchConclusoes()
       } catch (err) {
-        window.alert(err instanceof Error ? err.message : 'Erro ao desmarcar a tarefa.')
+        window.alert(mensagemDeErro(err, 'Erro ao desmarcar a tarefa.'))
       } finally {
         setBusyKey(null)
       }
@@ -340,7 +341,7 @@ export function ChecklistPage() {
       await completeTask(task, dateIso, profile.id, { ...extra, photoFile: file })
       await refetchConclusoes()
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : 'Erro ao concluir a tarefa.')
+      window.alert(mensagemDeErro(err, 'Erro ao concluir a tarefa.'))
     } finally {
       setBusyKey(null)
       if (fileInputRef.current) fileInputRef.current.value = ''

@@ -5,6 +5,7 @@ import {
   agruparPorCampo,
   agruparPorSetor,
   estoqueItemCritico,
+  descricaoSaldoEmbalagem,
   estoqueQuantidadeLabel,
   estoqueUnidadesIndividuais,
   estoqueVolumeLabel,
@@ -147,7 +148,7 @@ function EstoqueItemRowView({
           {item.marca ? ` — ${item.marca}` : ''}
         </strong>
         <span style={{ display: 'block' }}>
-          {estoqueQuantidadeLabel(item.quantidade, item.unidade)} em estoque · {item.categoria}
+          {descricaoSaldoEmbalagem(item) ?? estoqueQuantidadeLabel(item.quantidade, item.unidade)} em estoque · {item.categoria}
           {item.validade ? ` · Validade: ${formatDateBR(item.validade)}` : ''}
         </span>
         {totais.length > 0 && <span style={{ display: 'block' }}>{totais.join(' · ')}</span>}

@@ -247,14 +247,23 @@ export function embalagensPorUnidadesSoltas(item: ItemEmbalagem, soltas: number,
   return delta > 0 ? delta : null
 }
 
-// "3 fardos e 4 un (40 unidades)"; sem fração, só "3 fardos (36 unidades)".
-export function rotuloSaldoEmbalagem(item: ItemEmbalagem): string | null {
+// "3 fardos fechados e 1 aberto com 4 un"; sem fração, só "3 fardos fechados";
+// sem nenhum fechado, "1 fardo aberto com 4 un".
+export function descricaoSaldoEmbalagem(item: ItemEmbalagem): string | null {
   const s = saldoEmbalagemESoltas(item)
   if (!s) return null
   const nome = item.unidade.toLowerCase()
-  const plural = s.embalagens === 1 ? nome : `${nome}s`
-  const base = s.soltas > 0 ? `${s.embalagens} ${plural} e ${s.soltas} un` : `${s.embalagens} ${plural}`
-  return `${base} (${s.totalUnidades} unidades)`
+  const fechados = `${s.embalagens} ${s.embalagens === 1 ? `${nome} fechado` : `${nome}s fechados`}`
+  if (s.soltas === 0) return s.embalagens === 0 ? `0 ${nome}s` : fechados
+  if (s.embalagens === 0) return `1 ${nome} aberto com ${s.soltas} un`
+  return `${fechados} e 1 aberto com ${s.soltas} un`
+}
+
+// Mesma descrição, com o total de unidades no fim: "3 fardos fechados e 1 aberto com 4 un (40 unidades)".
+export function rotuloSaldoEmbalagem(item: ItemEmbalagem): string | null {
+  const s = saldoEmbalagemESoltas(item)
+  const descricao = descricaoSaldoEmbalagem(item)
+  return s && descricao ? `${descricao} (${s.totalUnidades} unidades)` : null
 }
 
 // Produto contado em "Unidade" (garrafa, frasco…) só tem saldo inteiro.

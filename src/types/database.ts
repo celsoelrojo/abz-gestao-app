@@ -746,7 +746,7 @@ export type ReservaPeriodo = 'Almoço' | 'Noite'
 
 export type ReservaHistoricoEntry = {
   data: string
-  tipo: 'criacao' | 'confirmacao' | 'cancelamento' | 'mudanca_mesa'
+  tipo: 'criacao' | 'confirmacao' | 'cancelamento' | 'mudanca_mesa' | 'chegada' | 'chegada_desfeita'
   autor: string
   detalhe?: string | null
 }
@@ -940,6 +940,7 @@ export type Database = {
       }
       finalizar_recebimento: { Args: { p_pedido_id: string }; Returns: undefined }
       renomear_taxonomia: { Args: { p_id: string; p_novo: string }; Returns: undefined }
+      sinalizar_chegada_reserva: { Args: { p_reserva_id: string; p_chegou: boolean }; Returns: undefined }
       reservas_hoje_resumo: {
         Args: Record<string, never>
         Returns: { periodo: ReservaPeriodo; total_pessoas: number }[]

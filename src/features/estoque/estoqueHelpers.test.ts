@@ -8,6 +8,7 @@ import {
   embalagensPorUnidadesSoltas,
   podeMexerEmUnidadesSoltas,
   precisaComprar,
+  descricaoSaldoEmbalagem,
   rotuloSaldoEmbalagem,
   saldoEmbalagemESoltas,
   subcategoriasDaCategoria,
@@ -206,9 +207,12 @@ describe('unidades soltas de pacote/fardo', () => {
   })
 
   it('rótulo do saldo', () => {
-    expect(rotuloSaldoEmbalagem(fardo(3.333))).toBe('3 fardos e 4 un (40 unidades)')
-    expect(rotuloSaldoEmbalagem(fardo(1))).toBe('1 fardo (12 unidades)')
+    expect(rotuloSaldoEmbalagem(fardo(3.333))).toBe('3 fardos fechados e 1 aberto com 4 un (40 unidades)')
+    expect(rotuloSaldoEmbalagem(fardo(1))).toBe('1 fardo fechado (12 unidades)')
     expect(rotuloSaldoEmbalagem(fardo(1, null))).toBeNull()
+    expect(descricaoSaldoEmbalagem(fardo(0.333))).toBe('1 fardo aberto com 4 un')
+    expect(descricaoSaldoEmbalagem(fardo(1.083))).toBe('1 fardo fechado e 1 aberto com 1 un')
+    expect(descricaoSaldoEmbalagem(fardo(0))).toBe('0 fardos')
   })
 })
 

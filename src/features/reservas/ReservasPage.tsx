@@ -6,6 +6,8 @@ import { formatWeekdayLong, isoDate, weekdayNameForDate } from '../../lib/date'
 import { RESERVA_PERIODOS, RESERVA_PERIODOS_TODOS, RESERVA_STATUS, RESERVA_STATUS_BADGE_CLASS, RESERVA_STATUS_LABELS } from './reservaConstants'
 import { groupReservasByData, reservaEhConcluida } from './reservaHelpers'
 import { formatarWhatsapp } from './whatsapp'
+import { supabase } from '../../lib/supabaseClient'
+import { mensagemDeErro } from '../../lib/mensagemDeErro'
 import { RESERVAS_KEY, useReservaCapacidade, useReservas, useReservasRealtime } from './useReservas'
 import { ReservaFormModal } from './ReservaFormModal'
 import { ReservaCapacidadeModal } from './ReservaCapacidadeModal'
@@ -170,7 +172,13 @@ export function ReservasPage() {
                   </div>
                   <div className="reserva-slot-items">
                     {grupo.porPeriodo[p].map((r) => (
-                      <ReservaSlotItem key={r.id} reserva={r} clickable={canManage} onClick={() => setEditing(r)} />
+                      <ReservaSlotItem
+                        key={r.id}
+                        reserva={r}
+                        clickable={canManage}
+                        onClick={() => setEditing(r)}
+                        podeSinalizarChegada={aba === 'agenda'}
+                      />
                     ))}
                   </div>
                 </div>
@@ -202,7 +210,35 @@ export function ReservasPage() {
   )
 }
 
-function ReservaSlotItem({ reserva, clickable, onClick }: { reserva: ReservaRow; clickable: boolean; onClick: () => void }) {
+function ReservaSlotItem({
+  reserva,
+  clickable,
+  onClick,
+  podeSinalizarChegada,
+}: {
+  reserva: ReservaRow
+  clickable: boolean
+  onClick: () => void
+  podeSinalizarChegada: boolean
+}) {
+  const queryClient = useQueryClient()
+  const [salvando, setSalvando] = useState(false)
+  const chegou = reserva.status === 'cliente_chegou'
+  const podeMarcar = reserva.status === 'pendente' || reserva.status === 'confirmada'
+
+  // Todo o Salão pode sinalizar (a função do banco confere a permissão); a
+  // tabela em si só aceita escrita da Gestão.
+  async function sinalizarChegada(valor: boolean) {
+    setSalvando(true)
+    const { error } = await supabase.rpc('sinalizar_chegada_reserva', { p_reserva_id: reserva.id, p_chegou: valor })
+    setSalvando(false)
+    if (error) {
+      window.alert(mensagemDeErro(error, 'Erro ao sinalizar a chegada.'))
+      return
+    }
+    await queryClient.invalidateQueries({ queryKey: RESERVAS_KEY, exact: false })
+  }
+
   // WhatsApp (e o Instagram que reservas antigas ainda carregam) só aparecem
   // pra quem gerencia — Atendente vê o resto normalmente, mas sem o contato do
   // cliente (mesmo texto/regra do protótipo). Email nunca aparece nesta lista.
@@ -232,6 +268,19 @@ function ReservaSlotItem({ reserva, clickable, onClick }: { reserva: ReservaRow;
       {reserva.observacoes && <div className="reserva-slot-item-obs">{reserva.observacoes}</div>}
       {clickable && reserva.acompanhamento_obs && (
         <div className="reserva-slot-item-meta">Acompanhamento: {reserva.acompanhamento_obs}</div>
+      )}
+      {podeSinalizarChegada && (podeMarcar || chegou) && (
+        <div className="reserva-slot-item-meta" onClick={(e) => e.stopPropagation()}>
+          {chegou ? (
+            <button type="button" className="btn btn-ghost" disabled={salvando} onClick={() => sinalizarChegada(false)}>
+              Desfazer chegada
+            </button>
+          ) : (
+            <button type="button" className="btn btn-primary" disabled={salvando} onClick={() => sinalizarChegada(true)}>
+              {salvando ? 'Salvando…' : '✔ Reserva chegou'}
+            </button>
+          )}
+        </div>
       )}
     </div>
   )

@@ -22,6 +22,19 @@ export function EnviarCotacaoModal({
     setEnviados((s) => new Set(s).add(id))
   }
 
+  // Fila: cada toque abre o WhatsApp do próximo fornecedor com a mensagem já
+  // pronta (o navegador só deixa abrir uma conversa por toque).
+  const fila = porFornecedor.filter(({ fornecedor, itens: meus }) => linkWhatsapp(fornecedor.telefone, mensagemDeCotacao(fornecedor, meus)))
+  const proximo = fila.find(({ fornecedor }) => !enviados.has(fornecedor.id))
+
+  function enviarProximo() {
+    if (!proximo) return
+    const link = linkWhatsapp(proximo.fornecedor.telefone, mensagemDeCotacao(proximo.fornecedor, proximo.itens))
+    if (!link) return
+    marcarEnviado(proximo.fornecedor.id)
+    window.open(link, '_blank', 'noreferrer')
+  }
+
   async function copiar(id: string, texto: string) {
     try {
       await navigator.clipboard.writeText(texto)
@@ -49,6 +62,18 @@ export function EnviarCotacaoModal({
           {fornecedores.length === 0 && <div className="empty-state">Cadastre fornecedores em Compras → Fornecedores para enviar.</div>}
           {fornecedores.length > 0 && porFornecedor.length === 0 && (
             <div className="empty-state">Nenhum fornecedor cadastrado vende estes produtos.</div>
+          )}
+
+          {fila.length > 1 && (
+            <div style={{ marginBottom: 12 }}>
+              {proximo ? (
+                <button type="button" className="btn btn-primary" onClick={enviarProximo}>
+                  Enviar pelo WhatsApp: {proximo.fornecedor.nome} ({enviados.size + 1} de {fila.length})
+                </button>
+              ) : (
+                <span className="badge-status badge-status-ativa">Todos os WhatsApps foram abertos</span>
+              )}
+            </div>
           )}
 
           <div className="manage-list">

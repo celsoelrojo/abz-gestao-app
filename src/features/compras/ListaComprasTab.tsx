@@ -7,7 +7,7 @@ import { visibleCategorias } from '../estoque/estoqueAccess'
 import { agruparPorCampo, estoqueQuantidadeLabel, nomeComMarca, ordenarPorTitulo, precisaComprar, sugestaoCompra } from '../estoque/estoqueHelpers'
 import { useEstoqueItens } from '../estoque/useEstoque'
 import { EnviarCotacaoModal } from './EnviarCotacaoModal'
-import { FILTRO_SEM_FORNECEDOR, itemPassaNoFiltroFornecedor, type NecessidadeItem } from './fornecedorHelpers'
+import { FILTRO_SEM_FORNECEDOR, itemPassaNoFiltroFornecedor, nomesDosFornecedores, type NecessidadeItem } from './fornecedorHelpers'
 import { useFornecedores } from './useFornecedores'
 import type { EstoqueCategoria } from '../../types/database'
 
@@ -122,6 +122,9 @@ export function ListaComprasTab() {
                       {estoqueQuantidadeLabel(Number(item.medio), item.unidade)} · Sugestão de compra (80% do máximo):{' '}
                       {sugestao == null ? 'configure o estoque máximo' : estoqueQuantidadeLabel(sugestao, item.unidade)}
                     </span>
+                    {fornecedores.length > 0 && (
+                      <span style={{ display: 'block' }}>{nomesDosFornecedores(item.id, fornecedores) || 'Sem fornecedor cadastrado'}</span>
+                    )}
                   </div>
                 </div>
               )

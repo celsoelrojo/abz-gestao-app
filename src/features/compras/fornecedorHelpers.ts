@@ -71,3 +71,9 @@ export function itemPassaNoFiltroFornecedor(itemId: string, filtro: string, forn
   const f = fornecedores.find((x) => x.id === filtro)
   return !!f && idsDosProdutos(f).has(itemId)
 }
+
+// "Fornecedores: Alfa, Zeta" — o mesmo produto pode ter vários.
+export function nomesDosFornecedores(itemId: string, fornecedores: FornecedorComProdutos[]): string {
+  const nomes = fornecedores.filter((f) => idsDosProdutos(f).has(itemId)).map((f) => f.nome)
+  return nomes.length > 0 ? `Fornecedores: ${nomes.join(', ')}` : ''
+}

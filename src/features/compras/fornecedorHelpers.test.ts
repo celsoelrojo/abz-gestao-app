@@ -5,6 +5,7 @@ import {
   itemPassaNoFiltroFornecedor,
   linkWhatsapp,
   mensagemDeCotacao,
+  nomesDosFornecedores,
   type FornecedorComProdutos,
   type NecessidadeItem,
 } from './fornecedorHelpers'
@@ -65,5 +66,14 @@ describe('itemPassaNoFiltroFornecedor', () => {
     expect(itemPassaNoFiltroFornecedor('b', 'f1', lista)).toBe(false)
     expect(itemPassaNoFiltroFornecedor('b', FILTRO_SEM_FORNECEDOR, lista)).toBe(true)
     expect(itemPassaNoFiltroFornecedor('a', FILTRO_SEM_FORNECEDOR, lista)).toBe(false)
+  })
+})
+
+describe('nomesDosFornecedores', () => {
+  it('lista todos os fornecedores do mesmo produto', () => {
+    const lista = [forn('f1', 'Alfa', ['a']), forn('f2', 'Zeta', ['a', 'b'])]
+    expect(nomesDosFornecedores('a', lista)).toBe('Fornecedores: Alfa, Zeta')
+    expect(nomesDosFornecedores('b', lista)).toBe('Fornecedores: Zeta')
+    expect(nomesDosFornecedores('c', lista)).toBe('')
   })
 })

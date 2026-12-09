@@ -4,7 +4,7 @@ import { SetorFiltroSelect } from '../../components/SetorFiltroSelect'
 import { CotacaoEditor } from '../estoque/CotacaoEditor'
 import { itemDeCotacao, novaCotacaoVazia, tituloPadrao, type CotacaoEstado } from '../estoque/cotacaoHelpers'
 import { visibleCategorias } from '../estoque/estoqueAccess'
-import { agruparPorCampo, estoqueQuantidadeLabel, ordenarPorTitulo, precisaComprar, sugestaoCompra } from '../estoque/estoqueHelpers'
+import { agruparPorCampo, estoqueQuantidadeLabel, nomeComMarca, ordenarPorTitulo, precisaComprar, sugestaoCompra } from '../estoque/estoqueHelpers'
 import { useEstoqueItens } from '../estoque/useEstoque'
 import { EnviarCotacaoModal } from './EnviarCotacaoModal'
 import { FILTRO_SEM_FORNECEDOR, itemPassaNoFiltroFornecedor, type NecessidadeItem } from './fornecedorHelpers'
@@ -61,7 +61,7 @@ export function ListaComprasTab() {
   // Mensagem de cotação: os marcados; sem marcação, tudo o que está na lista.
   const paraEnviar: NecessidadeItem[] = (selecionados.size > 0 ? sugeridos.filter((it) => selecionados.has(it.id)) : sugeridos).map((it) => ({
     id: it.id,
-    title: it.title,
+    title: nomeComMarca(it),
     unidade: it.unidade,
     quantidade: sugestaoCompra(it),
   }))
@@ -113,10 +113,10 @@ export function ListaComprasTab() {
               return (
                 <div className="manage-row" key={item.id}>
                   {podeCotar && (
-                    <input type="checkbox" checked={selecionados.has(item.id)} onChange={() => alternar(item.id)} aria-label={`Cotar ${item.title}`} />
+                    <input type="checkbox" checked={selecionados.has(item.id)} onChange={() => alternar(item.id)} aria-label={`Cotar ${nomeComMarca(item)}`} />
                   )}
                   <div className="manage-row-info">
-                    <strong>{item.title}</strong>
+                    <strong>{nomeComMarca(item)}</strong>
                     <span>
                       Atual: {estoqueQuantidadeLabel(item.quantidade, item.unidade)} · Médio:{' '}
                       {estoqueQuantidadeLabel(Number(item.medio), item.unidade)} · Sugestão de compra (80% do máximo):{' '}

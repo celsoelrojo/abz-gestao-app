@@ -271,3 +271,10 @@ export function rotuloSaldoEmbalagem(item: ItemEmbalagem): string | null {
 export function aceitaSomenteInteiro(unidade: EstoqueItemRow['unidade'] | undefined | null): boolean {
   return unidade === 'Unidade'
 }
+
+// "Gin Tanqueray — Diageo": produto com a marca (quando tem), pra distinguir
+// o mesmo item de marcas diferentes em fornecedor, cotação e pedido.
+export function nomeComMarca(item: { title: string; marca?: string | null }): string {
+  const marca = item.marca?.trim()
+  return marca ? `${item.title} — ${marca}` : item.title
+}

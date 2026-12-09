@@ -1,4 +1,5 @@
 import { ESTOQUE_UNIDADE_SIGLA } from './estoqueConstants'
+import { nomeComMarca } from './estoqueHelpers'
 import type { CotacaoFornecedorRow, CotacaoItemRow, CotacaoPrecoRow, CotacaoRow, EstoqueCategoria, EstoqueItemRow, EstoqueUnidade } from '../../types/database'
 
 export interface CotFornecedor {
@@ -38,11 +39,11 @@ const arredondar = (n: number, casas = 2) => Math.round(n * 10 ** casas) / 10 **
 
 // Item da Lista de Compras -> item de cotação, com a quantidade sugerida
 // (arredondada pra cima: não dá pra comprar 2,3 fardos).
-export function itemDeCotacao(item: Pick<EstoqueItemRow, 'id' | 'title' | 'categoria' | 'unidade'>, quantidade: number | null): CotItem {
+export function itemDeCotacao(item: Pick<EstoqueItemRow, 'id' | 'title' | 'categoria' | 'unidade'> & { marca?: string | null }, quantidade: number | null): CotItem {
   return {
     id: novoId(),
     estoqueItemId: item.id,
-    produto: item.title,
+    produto: nomeComMarca(item),
     categoria: item.categoria,
     unidade: item.unidade,
     quantidade: quantidade != null && quantidade > 0 ? Math.ceil(quantidade) : 1,

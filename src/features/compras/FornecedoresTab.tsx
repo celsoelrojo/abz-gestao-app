@@ -3,13 +3,13 @@ import { useQueryClient } from '@tanstack/react-query'
 import { confirmar } from '../../store/confirmStore'
 import { mensagemDeErro } from '../../lib/mensagemDeErro'
 import { formatarWhatsapp, normalizarWhatsapp } from '../reservas/whatsapp'
-import { ordenarPorTitulo } from '../estoque/estoqueHelpers'
+import { nomeComMarca, ordenarPorTitulo } from '../estoque/estoqueHelpers'
 import { useEstoqueItens } from '../estoque/useEstoque'
 import { FORNECEDORES_KEY, excluirFornecedor, salvarFornecedor, useFornecedores } from './useFornecedores'
 import type { FornecedorComProdutos } from './fornecedorHelpers'
 import type { EstoqueItemRow } from '../../types/database'
 
-const rotuloProduto = (it: Pick<EstoqueItemRow, 'title' | 'categoria'>) => `${it.title} (${it.categoria})`
+const rotuloProduto = (it: Pick<EstoqueItemRow, 'title' | 'marca' | 'categoria'>) => `${nomeComMarca(it)} (${it.categoria})`
 
 // Cadastro de fornecedores: nome, telefone, pessoa responsável e os produtos do
 // estoque que cada um vende. Só a Administração cadastra (a tela de Compras já
@@ -188,7 +188,7 @@ function FornecedorFormModal({
                     {it ? rotuloProduto(it) : 'Produto removido'}
                     <button
                       type="button"
-                      aria-label={`Remover ${it?.title ?? 'produto'}`}
+                      aria-label={`Remover ${it ? nomeComMarca(it) : 'produto'}`}
                       onClick={() => setProdutoIds((ids) => ids.filter((x) => x !== id))}
                       style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer' }}
                     >

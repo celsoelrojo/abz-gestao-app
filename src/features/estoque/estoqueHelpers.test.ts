@@ -16,6 +16,7 @@ import {
   validadeInfo,
   validadeProxima,
   aceitaSomenteInteiro,
+  nomeComMarca,
 } from './estoqueHelpers'
 import type { TaxonomiaRow } from '../../types/database'
 
@@ -221,5 +222,13 @@ describe('aceitaSomenteInteiro', () => {
     expect(aceitaSomenteInteiro('Unidade')).toBe(true)
     for (const u of ['Litro', 'Quilo', 'Grama', 'Mililitro', 'Caixa', 'Pacote', 'Fardo'] as const) expect(aceitaSomenteInteiro(u)).toBe(false)
     expect(aceitaSomenteInteiro(undefined)).toBe(false)
+  })
+})
+
+describe('nomeComMarca', () => {
+  it('junta produto e marca; sem marca fica só o produto', () => {
+    expect(nomeComMarca({ title: 'Gin', marca: 'Tanqueray' })).toBe('Gin — Tanqueray')
+    expect(nomeComMarca({ title: 'Gin', marca: ' ' })).toBe('Gin')
+    expect(nomeComMarca({ title: 'Gin', marca: null })).toBe('Gin')
   })
 })

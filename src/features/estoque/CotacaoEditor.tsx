@@ -19,7 +19,7 @@ import {
 import { COTACOES_KEY, gerarPedidosDaCotacao, lerCotacaoDeImagem, salvarCotacao } from './useCotacoes'
 import { idsDosProdutos } from '../compras/fornecedorHelpers'
 import { useFornecedores } from '../compras/useFornecedores'
-import { sugestaoCompra } from './estoqueHelpers'
+import { nomeComMarca, sugestaoCompra } from './estoqueHelpers'
 import { PEDIDOS_COMPRA_KEY, usePedidosCompra } from './usePedidosCompra'
 import { useEstoqueItens } from './useEstoque'
 
@@ -321,7 +321,7 @@ export function CotacaoEditor({
               {resultadosBusca.map((i) => (
                 <button key={i.id} type="button" className="manage-row" style={{ width: '100%', textAlign: 'left', cursor: 'pointer', color: 'inherit', font: 'inherit', marginTop: 4 }} onClick={() => adicionarProduto(i.id)}>
                   <div className="manage-row-info">
-                    <strong>{i.title}</strong>
+                    <strong>{nomeComMarca(i)}</strong>
                     <span>
                       {i.categoria} · saldo {formatQuantidade(i.quantidade)} {i.unidade.toLowerCase()}
                     </span>

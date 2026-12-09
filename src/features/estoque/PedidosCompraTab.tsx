@@ -4,7 +4,7 @@ import { isFullAdmin, useAuthStore } from '../../store/authStore'
 import { confirmar } from '../../store/confirmStore'
 import { isoDate } from '../../lib/date'
 import { ESTOQUE_CATEGORIAS } from './estoqueConstants'
-import { ordenarPorTitulo } from './estoqueHelpers'
+import { nomeComMarca, ordenarPorTitulo } from './estoqueHelpers'
 import { useEstoqueItens } from './useEstoque'
 import {
   PEDIDOS_COMPRA_KEY,
@@ -54,7 +54,7 @@ export function PedidosCompraTab() {
 
   function resolverItem(linha: LinhaForm) {
     return (itensPorSetor.get(linha.setor) ?? []).find(
-      (it) => it.title.toLowerCase() === linha.produtoTexto.trim().toLowerCase(),
+      (it) => nomeComMarca(it).toLowerCase() === linha.produtoTexto.trim().toLowerCase(),
     )
   }
 
@@ -63,7 +63,7 @@ export function PedidosCompraTab() {
       const item = resolverItem(l)
       const qtd = Number(l.quantidade)
       if (!item || !(qtd > 0)) return null
-      return { estoqueItemId: item.id, produto: item.title, categoria: item.categoria, unidade: item.unidade, quantidade: qtd }
+      return { estoqueItemId: item.id, produto: nomeComMarca(item), categoria: item.categoria, unidade: item.unidade, quantidade: qtd }
     })
     .filter((x): x is NovoPedidoItem => x !== null)
 
@@ -159,7 +159,7 @@ export function PedidosCompraTab() {
                 />
                 <datalist id={`pedido-prod-${linha.id}`}>
                   {opcoes.map((it) => (
-                    <option key={it.id} value={it.title} />
+                    <option key={it.id} value={nomeComMarca(it)} />
                   ))}
                 </datalist>
                 {linha.produtoTexto.trim() && !item && (

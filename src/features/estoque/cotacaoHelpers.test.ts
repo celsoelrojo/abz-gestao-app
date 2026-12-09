@@ -5,7 +5,9 @@ import {
   itemDeCotacao,
   menorPreco,
   payloadDaCotacao,
+  precosDaLeitura,
   problemasParaGerarPedidos,
+  sanearLeituraCotacao,
   textoPedidoDeCotacao,
   totaisDaEscolha,
   type CotacaoComFilhos,
@@ -78,7 +80,7 @@ describe('problemasParaGerarPedidos', () => {
   it('exige produto, fornecedor, escolha e preço do escolhido', () => {
     expect(problemasParaGerarPedidos(estado({ itens: [] }))).toEqual(['Adicione ao menos um produto.'])
     expect(problemasParaGerarPedidos(estado({ fornecedores: [] }))).toEqual(['Adicione ao menos um fornecedor.'])
-    expect(problemasParaGerarPedidos(estado())).toHaveLength(2) // ninguém escolhido
+    expect(problemasParaGerarPedidos(estado())).toEqual(['Escolha o fornecedor de ao menos um produto.']) // ninguém escolhido
     expect(problemasParaGerarPedidos(estado({ itens: [item('i1', 10, 'f1')], precos: { i1: { f2: 45 } } }))).toEqual([
       '"Produto i1": o fornecedor escolhido está sem preço.',
     ])
@@ -86,6 +88,9 @@ describe('problemasParaGerarPedidos', () => {
   })
   it('recusa quantidade zero', () => {
     expect(problemasParaGerarPedidos(estado({ itens: [item('i1', 0, 'f1')] }))[0]).toContain('quantidade')
+  })
+  it('produto sem fornecedor escolhido fica de fora da compra', () => {
+    expect(problemasParaGerarPedidos(estado({ itens: [item('i1', 10, 'f1'), item('i2', 2, null)] }))).toEqual([])
   })
 })
 
@@ -152,5 +157,32 @@ describe('banco <-> estado', () => {
     expect(p.precos).toEqual([])
     expect(p.itens[0].fornecedor_escolhido_id).toBeNull()
     expect((payloadDaCotacao(e) as { precos: unknown[] }).precos).toEqual([{ item_id: 'i1', fornecedor_id: 'f1', preco_unitario: 80.5 }])
+  })
+})
+
+describe('leitura de cotação por imagem', () => {
+  const lida = (itens: { descricao: string; produto_id: string; preco: number }[]) =>
+    sanearLeituraCotacao({ legivel: true, fornecedor: 'Alfa', observacoes: '', itens: itens.map((i) => ({ unidade: 'CX', ...i })) })
+
+  it('casa pelo id do estoque e separa o que não casou', () => {
+    const e = estado({ itens: [item('i1', 10), item('i2', 2)] })
+    const r = precosDaLeitura(
+      e,
+      lida([
+        { descricao: 'Coca 350', produto_id: 'e-i1', preco: 42.5 },
+        { descricao: 'Produto desconhecido', produto_id: '', preco: 10 },
+        { descricao: 'Gin sem preço', produto_id: 'e-i2', preco: 0 },
+        { descricao: 'Coca 350 (repetida)', produto_id: 'e-i1', preco: 99 },
+      ]),
+    )
+    expect(r.precos).toEqual([{ itemId: 'i1', preco: 42.5 }])
+    expect(r.naoCasados).toEqual(['Produto desconhecido', 'Gin sem preço', 'Coca 350 (repetida)'])
+  })
+
+  it('sanear descarta lixo e preço inválido', () => {
+    const l = sanearLeituraCotacao({ legivel: false, itens: [{ descricao: 'x', preco: 'abc' }, null, { descricao: 'y', preco: -3 }] })
+    expect(l.legivel).toBe(false)
+    expect(l.itens.map((i) => i.preco)).toEqual([0, 0, 0])
+    expect(sanearLeituraCotacao(undefined).itens).toEqual([])
   })
 })

@@ -544,8 +544,22 @@ export type PedidoCompraItemRow = {
   recebido: boolean
   quantidade_recebida: number | null
   observacao: string | null
+  // Conferência de qualidade no recebimento (null = ainda não avaliado).
+  qualidade: 'ok' | 'problema' | null
   created_at: string
 }
+
+export type FornecedorRow = {
+  id: string
+  nome: string
+  telefone: string | null
+  responsavel: string | null
+  criado_por: string | null
+  criado_em: string
+  atualizado_em: string
+}
+
+export type FornecedorProdutoRow = { fornecedor_id: string; estoque_item_id: string }
 
 export type EstoqueMovimentoRow = {
   id: string
@@ -872,6 +886,8 @@ export type Database = {
       cotacao_itens: TableDef<CotacaoItemRow>
       cotacao_precos: TableDef<CotacaoPrecoRow>
       pedidos_compra_itens: TableDef<PedidoCompraItemRow>
+      fornecedores: TableDef<FornecedorRow>
+      fornecedor_produtos: TableDef<FornecedorProdutoRow>
       taxonomias: TableDef<TaxonomiaRow>
       mensagens: TableDef<MensagemRow>
       reservas: TableDef<ReservaRow>

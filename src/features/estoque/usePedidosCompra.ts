@@ -132,7 +132,7 @@ export async function criarPedidoCompra(input: {
 // e só enquanto o pedido está aberto.
 export async function conferirItem(
   itemId: string,
-  patch: { recebido?: boolean; quantidade_recebida?: number | null; observacao?: string | null },
+  patch: { recebido?: boolean; quantidade_recebida?: number | null; observacao?: string | null; qualidade?: 'ok' | 'problema' | null },
 ): Promise<void> {
   const { error } = await supabase.from('pedidos_compra_itens').update(patch).eq('id', itemId)
   if (error) throw error

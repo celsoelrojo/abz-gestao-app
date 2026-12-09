@@ -14,7 +14,8 @@ import { useChecklistResumoDia } from './useChecklistResumoDia'
 // nenhum módulo desaparece, só ainda não tem versão "de produção".
 const MIGRATED_MODULES: { key: string; to: string; title: string; desc: string; icon: IconName; roles: string }[] = [
   { key: 'checklist', to: '/checklist', title: 'Checklist', desc: 'Rotina diária do bar', icon: 'checklist', roles: 'todos' },
-  { key: 'estoque', to: '/estoque', title: 'Estoque e Compras', desc: 'Saldo, entradas e retiradas', icon: 'estoque', roles: 'todos' },
+  { key: 'estoque', to: '/estoque', title: 'Estoque', desc: 'Saldo, entradas e retiradas', icon: 'estoque', roles: 'todos' },
+  { key: 'compras', to: '/compras', title: 'Compras', desc: 'Fornecedores, cotações e recebimento', icon: 'estoque-compras', roles: 'todos' },
   // Igual ao protótipo (MODULE_ACCESS.reservas): só Administrador e o setor
   // Salão (Gestor ou Atendente) — Bar/Cozinha nunca acessam este módulo.
   { key: 'reservas', to: '/reservas', title: 'Reservas', desc: 'Agenda do salão', icon: 'reservas', roles: 'salao' },

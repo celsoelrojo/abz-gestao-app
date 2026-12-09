@@ -7,10 +7,7 @@ import { supabase } from '../../lib/supabaseClient'
 import { visibleCategorias } from './estoqueAccess'
 import { MOTIVOS_RETIRADA } from './estoqueConstants'
 import {
-  agruparPorCampo,
-  categoriasPresentes,
   estoqueQuantidadeLabel,
-  filtrarPorCategoria,
   ordenarPorTitulo,
   aceitaSomenteInteiro,
   podeMexerEmUnidadesSoltas,
@@ -19,7 +16,6 @@ import {
   saldoEmbalagemESoltas,
 } from './estoqueHelpers'
 import { ModoQuantidadeEmbalagem, type ModoQuantidade } from './ModoQuantidadeEmbalagem'
-import { CategoriaFiltroSelect } from './CategoriaFiltroSelect'
 import { ESTOQUE_ITENS_KEY, ESTOQUE_MOVIMENTOS_KEY, useEstoqueItens, useEstoqueMovimentos } from './useEstoque'
 import { EstoqueItemList } from './EstoqueItemList'
 import type { EstoqueCategoria, EstoqueMovimentoRow, MotivoRetirada } from '../../types/database'
@@ -32,9 +28,8 @@ export function EstoqueRetiradaTab() {
   const locked = admin ? null : (profile?.setor ?? null)
 
   const [setor, setSetor] = useState<EstoqueCategoria>(locked ?? setores[0] ?? 'Bar')
-  const [filtroCategoria, setFiltroCategoria] = useState('Todas')
-  const [busca, setBusca] = useState('')
-  const [itemId, setItemId] = useState('')
+  // Um campo só: lista do setor e texto preditivo (igual à Entrada).
+  const [produtoTexto, setProdutoTexto] = useState('')
   const [quantidade, setQuantidade] = useState('')
   // Na retirada a prioridade é tirar unidade solta; fardo/pacote inteiro é a exceção.
   const [modo, setModo] = useState<ModoQuantidade>('soltas')
@@ -45,25 +40,10 @@ export function EstoqueRetiradaTab() {
   const { data: itens } = useEstoqueItens()
   const { data: movimentos } = useEstoqueMovimentos()
 
-  const itensDoSetor = useMemo(() => (itens ?? []).filter((it) => it.categoria === setor), [itens, setor])
-  const categoriaOptions = useMemo(() => categoriasPresentes(itensDoSetor), [itensDoSetor])
-  const temSemCategoria = useMemo(() => itensDoSetor.some((it) => !it.produto_categoria), [itensDoSetor])
-  const itensDoSetorECategoria = useMemo(
-    () => filtrarPorCategoria(itensDoSetor, filtroCategoria),
-    [itensDoSetor, filtroCategoria],
-  )
-
-  const itensFiltrados = useMemo(() => {
-    const termo = busca.trim().toLowerCase()
-    return termo ? itensDoSetorECategoria.filter((it) => it.title.toLowerCase().includes(termo)) : itensDoSetorECategoria
-  }, [itensDoSetorECategoria, busca])
-
-  const produtoGrupos = useMemo(() => {
-    const grupos = agruparPorCampo(itensFiltrados, (it) => it.produto_categoria, 'Sem categoria')
-    return grupos.map((g) => ({ ...g, itens: ordenarPorTitulo(g.itens) }))
-  }, [itensFiltrados])
-
-  const item = itensDoSetor.find((it) => it.id === itemId)
+  const itensDoSetor = useMemo(() => ordenarPorTitulo((itens ?? []).filter((it) => it.categoria === setor)), [itens, setor])
+  // Produtos com o mesmo nome (subcategorias diferentes) se distinguem pelo texto.
+  const rotuloDoItem = (it: (typeof itensDoSetor)[number]) => (it.subcategoria ? `${it.title} (${it.subcategoria})` : it.title)
+  const item = itensDoSetor.find((it) => rotuloDoItem(it).toLowerCase() === produtoTexto.trim().toLowerCase())
   // Fardo/pacote/caixa: dá pra tirar unidades soltas (convertidas em fração de embalagem).
   const soltasAtivo = !!item && podeMexerEmUnidadesSoltas(item) && modo === 'soltas'
   const soltasNum = Number(quantidade)
@@ -111,7 +91,7 @@ export function EstoqueRetiradaTab() {
         return
       }
       await refetch()
-      setItemId('')
+      setProdutoTexto('')
       setQuantidade('')
       setModo('soltas')
     } finally {
@@ -142,16 +122,15 @@ export function EstoqueRetiradaTab() {
         Retirada do Estoque
       </h3>
 
-      <div className="field-row">
+      <form className="modal-body" onSubmit={handleSubmit} style={{ maxWidth: 520, marginBottom: 28 }}>
         {!locked && (
-          <div className="field" style={{ maxWidth: 200 }}>
-            <label>Setor</label>
+          <div className="field">
+            <label>Setor *</label>
             <select
               value={setor}
               onChange={(e) => {
                 setSetor(e.target.value as EstoqueCategoria)
-                setFiltroCategoria('Todas')
-                setItemId('')
+                setProdutoTexto('')
               }}
             >
               {setores.map((s) => (
@@ -162,44 +141,24 @@ export function EstoqueRetiradaTab() {
             </select>
           </div>
         )}
-        <CategoriaFiltroSelect
-          value={filtroCategoria}
-          onChange={(v) => {
-            setFiltroCategoria(v)
-            setItemId('')
-          }}
-          categorias={categoriaOptions}
-          temSemCategoria={temSemCategoria}
-          style={{ maxWidth: 200 }}
-        />
-        <div className="field" style={{ flex: 1, minWidth: 180 }}>
-          <label>Buscar produto</label>
-          <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Nome do produto..." />
-        </div>
-      </div>
-
-      <form className="modal-body" onSubmit={handleSubmit} style={{ maxWidth: 520, marginBottom: 28 }}>
         <div className="field">
-          <label>Produto *</label>
-          <select
-            value={itemId}
+          <label>Nome do produto *</label>
+          <input
+            value={produtoTexto}
             onChange={(e) => {
-              setItemId(e.target.value)
+              setProdutoTexto(e.target.value)
               setModo('soltas')
             }}
+            list="retirada-produto-list"
+            placeholder="Digite pra buscar..."
             required
-          >
-            <option value="">Selecione...</option>
-            {produtoGrupos.map((g) => (
-              <optgroup label={g.chave} key={g.chave}>
-                {g.itens.map((it) => (
-                  <option key={it.id} value={it.id}>
-                    {it.subcategoria ? `${it.title} (${it.subcategoria})` : it.title}
-                  </option>
-                ))}
-              </optgroup>
+          />
+          <datalist id="retirada-produto-list">
+            {itensDoSetor.map((it) => (
+              <option key={it.id} value={rotuloDoItem(it)} />
             ))}
-          </select>
+          </datalist>
+          {produtoTexto.trim() && !item && <span className="field-hint">Nenhum produto cadastrado com esse nome em {setor}.</span>}
         </div>
         {item && podeMexerEmUnidadesSoltas(item) && <ModoQuantidadeEmbalagem item={item} modo={modo} onChange={setModo} />}
         <div className="field">
@@ -239,7 +198,7 @@ export function EstoqueRetiradaTab() {
       </form>
 
       <h4 className="section-label">Itens do setor</h4>
-      <EstoqueItemList itens={itensDoSetorECategoria} showSetor={false} search={busca} />
+      <EstoqueItemList itens={itensDoSetor} showSetor={false} search={produtoTexto} />
 
       <RetiradaHistorico historico={historico} admin={admin} onEstornar={handleEstornar} />
     </div>

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { confirmar } from '../../store/confirmStore'
 import { useQueryClient } from '@tanstack/react-query'
 import { ESTOQUE_ITENS_KEY, ESTOQUE_MOVIMENTOS_KEY } from './useEstoque'
 import {
@@ -78,6 +79,8 @@ function ConferenciaView({ pedido, onVoltar }: { pedido: PedidoCompraRow; onVolt
 
   async function handleFinalizar() {
     setError(null)
+    const semQualidade = (itens ?? []).filter((it) => it.recebido && !it.qualidade).length
+    if (semQualidade > 0 && !(await confirmar(`${semQualidade} ${semQualidade === 1 ? 'item recebido está' : 'itens recebidos estão'} sem a qualidade conferida. Finalizar mesmo assim?`))) return
     setFinalizando(true)
     try {
       await finalizarRecebimento(pedido.id)
@@ -147,6 +150,7 @@ function ItemConferencia({ item }: { item: PedidoCompraItemRow }) {
     item.quantidade_recebida != null ? String(item.quantidade_recebida) : String(item.quantidade),
   )
   const [observacao, setObservacao] = useState(item.observacao ?? '')
+  const [qualidade, setQualidade] = useState(item.qualidade)
   const [erro, setErro] = useState(false)
 
   const qtdNum = Number(quantidade)
@@ -179,6 +183,34 @@ function ItemConferencia({ item }: { item: PedidoCompraItemRow }) {
       </label>
 
       {recebido && (
+        <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center' }}>
+          <strong style={{ fontSize: 13 }}>Qualidade</strong>
+          {(
+            [
+              ['ok', '✔ Conforme'],
+              ['problema', '⚠ Com problema'],
+            ] as const
+          ).map(([valor, rotulo]) => (
+            <label key={valor} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+              <input
+                type="radio"
+                name={`qualidade-${item.id}`}
+                checked={qualidade === valor}
+                onChange={() => {
+                  setQualidade(valor)
+                  void salvar({ qualidade: valor })
+                }}
+              />
+              {rotulo}
+            </label>
+          ))}
+        </div>
+      )}
+      {recebido && qualidade === 'problema' && !observacao.trim() && (
+        <span className="field-hint" style={{ color: 'var(--danger)' }}>Descreva o problema (validade, embalagem, temperatura…) em Observação.</span>
+      )}
+
+      {recebido && (
         <div className="field-row" style={{ alignItems: 'flex-end' }}>
           <div className="field" style={{ maxWidth: 160 }}>
             <label>Quantidade recebida ({item.unidade})</label>
@@ -193,7 +225,7 @@ function ItemConferencia({ item }: { item: PedidoCompraItemRow }) {
             {divergente && <span className="field-hint" style={{ color: 'var(--danger)' }}>Diferente do pedido ({item.quantidade}).</span>}
           </div>
           <div className="field" style={{ flex: 1, minWidth: 180 }}>
-            <label>Observação (se veio fora do padrão)</label>
+            <label>Observação {qualidade === 'problema' ? '(descreva o problema)' : '(se veio fora do padrão)'}</label>
             <input value={observacao} onChange={(e) => setObservacao(e.target.value)} onBlur={() => void salvar({ observacao: observacao.trim() || null })} />
           </div>
         </div>

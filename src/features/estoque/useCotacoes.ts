@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabaseClient'
-import { payloadDaCotacao, type CotacaoComFilhos, type CotacaoEstado } from './cotacaoHelpers'
+import { blobParaBase64, reduzirImagem } from '../../lib/imagem'
+import { payloadDaCotacao, sanearLeituraCotacao, type CotacaoComFilhos, type CotacaoEstado, type LeituraCotacao } from './cotacaoHelpers'
 
 export const COTACOES_KEY = ['cotacoes']
 
@@ -38,4 +39,19 @@ export async function gerarPedidosDaCotacao(cotacaoId: string, dataEntrega: stri
 export async function excluirCotacao(id: string): Promise<void> {
   const { error } = await supabase.from('cotacoes').delete().eq('id', id)
   if (error) throw error
+}
+
+// Foto/print da cotação de um fornecedor -> preços por produto (função
+// ler-cotacao, que chama a IA no servidor). A resposta é saneada e sempre
+// conferida pela pessoa antes de valer.
+export async function lerCotacaoDeImagem(file: File, produtos: { id: string; nome: string }[]): Promise<LeituraCotacao> {
+  const foto = await reduzirImagem(file, 2000, 0.85)
+  const imagem_base64 = await blobParaBase64(foto)
+  const { data, error } = await supabase.functions.invoke('ler-cotacao', { body: { imagem_base64, media_type: 'image/jpeg', produtos } })
+  if (error) {
+    const resposta = (error as { context?: Response }).context
+    const corpo = resposta ? await resposta.json().catch(() => null) : null
+    throw new Error(corpo?.error ?? 'Não foi possível ler a cotação. Tente novamente.')
+  }
+  return sanearLeituraCotacao(data?.cotacao)
 }

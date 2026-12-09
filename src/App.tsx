@@ -9,6 +9,7 @@ import { ChecklistPage } from './features/checklist/ChecklistPage'
 import { ContasPage } from './features/contas/ContasPage'
 import { PrinterConfigPage } from './features/printing/PrinterConfigPage'
 import { EstoquePage } from './features/estoque/EstoquePage'
+import { ComprasPage } from './features/compras/ComprasPage'
 import { ReservasPage } from './features/reservas/ReservasPage'
 import { FichasTecnicasPage } from './features/fichas/FichasTecnicasPage'
 import { FichasProducaoPage } from './features/fichas/FichasProducaoPage'
@@ -89,6 +90,14 @@ export default function App() {
         element={
           <ProtectedRoute>
             <Shell>{!freelancer ? <EstoquePage /> : <Navigate to="/" replace />}</Shell>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/compras"
+        element={
+          <ProtectedRoute>
+            <Shell>{!freelancer ? <ComprasPage /> : <Navigate to="/" replace />}</Shell>
           </ProtectedRoute>
         }
       />

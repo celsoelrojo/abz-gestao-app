@@ -103,12 +103,61 @@ export function problemasParaGerarPedidos(estado: CotacaoEstado): string[] {
   const problemas: string[] = []
   if (estado.itens.length === 0) return ['Adicione ao menos um produto.']
   if (estado.fornecedores.length === 0) return ['Adicione ao menos um fornecedor.']
+  // Produto sem fornecedor escolhido simplesmente não entra na compra ("não comprar agora").
+  if (!estado.itens.some((it) => it.escolhidoId)) return ['Escolha o fornecedor de ao menos um produto.']
   for (const it of estado.itens) {
+    if (!it.escolhidoId) continue
     if (!(it.quantidade > 0)) problemas.push(`"${it.produto}": informe a quantidade.`)
-    else if (!it.escolhidoId) problemas.push(`"${it.produto}": escolha o fornecedor.`)
     else if (precoDe(estado.precos, it.id, it.escolhidoId) == null) problemas.push(`"${it.produto}": o fornecedor escolhido está sem preço.`)
   }
   return problemas
+}
+
+// ---- Cotação lida de uma imagem (função ler-cotacao) ----
+
+export interface LeituraCotacao {
+  legivel: boolean
+  fornecedor: string
+  itens: { descricao: string; produto_id: string; unidade: string; preco: number }[]
+  observacoes: string
+}
+
+// Resposta da IA nunca é confiada: campos fora do formato viram vazio/zero.
+export function sanearLeituraCotacao(bruto: unknown): LeituraCotacao {
+  const r = (bruto ?? {}) as Record<string, unknown>
+  const texto = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
+  const itens = Array.isArray(r.itens) ? r.itens : []
+  return {
+    legivel: r.legivel !== false,
+    fornecedor: texto(r.fornecedor),
+    observacoes: texto(r.observacoes),
+    itens: itens.map((i) => {
+      const x = (i ?? {}) as Record<string, unknown>
+      const preco = Number(x.preco)
+      return { descricao: texto(x.descricao), produto_id: texto(x.produto_id), unidade: texto(x.unidade), preco: Number.isFinite(preco) && preco > 0 ? preco : 0 }
+    }),
+  }
+}
+
+// Casa as linhas lidas com os produtos da cotação (pelo id do estoque que a IA
+// devolveu) e separa o que não casou, pra pessoa conferir à mão.
+export function precosDaLeitura(
+  estado: Pick<CotacaoEstado, 'itens'>,
+  leitura: LeituraCotacao,
+): { precos: { itemId: string; preco: number }[]; naoCasados: string[] } {
+  const precos: { itemId: string; preco: number }[] = []
+  const jaPreenchidos = new Set<string>()
+  const naoCasados: string[] = []
+  for (const linha of leitura.itens) {
+    const item = linha.produto_id ? estado.itens.find((it) => it.estoqueItemId === linha.produto_id) : undefined
+    if (!item || !(linha.preco > 0) || jaPreenchidos.has(item.id)) {
+      if (linha.descricao) naoCasados.push(linha.descricao)
+      continue
+    }
+    jaPreenchidos.add(item.id)
+    precos.push({ itemId: item.id, preco: linha.preco })
+  }
+  return { precos, naoCasados }
 }
 
 const rotuloQuantidade = (q: number, unidade: EstoqueUnidade) => `${String(Number(q.toFixed(3))).replace('.', ',')} ${ESTOQUE_UNIDADE_SIGLA[unidade]}`

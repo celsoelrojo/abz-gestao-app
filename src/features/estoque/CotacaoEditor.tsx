@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { isoDate } from '../../lib/date'
 import { avisar, confirmar } from '../../store/confirmStore'
@@ -10,12 +10,15 @@ import {
   menorPreco,
   novoId,
   precoDe,
+  precosDaLeitura,
   problemasParaGerarPedidos,
   textoPedidoDeCotacao,
   totaisDaEscolha,
   type CotacaoEstado,
 } from './cotacaoHelpers'
-import { COTACOES_KEY, gerarPedidosDaCotacao, salvarCotacao } from './useCotacoes'
+import { COTACOES_KEY, gerarPedidosDaCotacao, lerCotacaoDeImagem, salvarCotacao } from './useCotacoes'
+import { idsDosProdutos } from '../compras/fornecedorHelpers'
+import { useFornecedores } from '../compras/useFornecedores'
 import { sugestaoCompra } from './estoqueHelpers'
 import { PEDIDOS_COMPRA_KEY, usePedidosCompra } from './usePedidosCompra'
 import { useEstoqueItens } from './useEstoque'
@@ -43,6 +46,7 @@ export function CotacaoEditor({
   const queryClient = useQueryClient()
   const { data: estoque } = useEstoqueItens()
   const { data: pedidos } = usePedidosCompra()
+  const { data: fornecedoresCadastrados } = useFornecedores()
 
   const [estado, setEstado] = useState<CotacaoEstado>(inicial)
   // Texto digitado em cada preço (a vírgula e o campo vazio não cabem num número).
@@ -59,14 +63,26 @@ export function CotacaoEditor({
   const [buscaProduto, setBuscaProduto] = useState('')
   const [dataEntrega, setDataEntrega] = useState(amanha())
   const [sujo, setSujo] = useState(false)
+  const [lendoImagem, setLendoImagem] = useState(false)
+  const [fornecedorDaImagem, setFornecedorDaImagem] = useState('')
+  const arquivoRef = useRef<HTMLInputElement>(null)
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
 
   const totais = useMemo(() => totaisDaEscolha(estado), [estado])
   const fornecedoresConhecidos = useMemo(
-    () => Array.from(new Set((pedidos ?? []).map((p) => p.fornecedor.trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'pt-BR')),
-    [pedidos],
+    () =>
+      Array.from(new Set([...(fornecedoresCadastrados ?? []).map((f) => f.nome.trim()), ...(pedidos ?? []).map((p) => p.fornecedor.trim())].filter(Boolean))).sort((a, b) =>
+        a.localeCompare(b, 'pt-BR'),
+      ),
+    [pedidos, fornecedoresCadastrados],
   )
+  // Cadastrados que vendem algum dos produtos desta cotação e ainda não entraram nela.
+  const sugeridosDoCadastro = useMemo(() => {
+    const idsCotados = new Set(estado.itens.map((it) => it.estoqueItemId).filter((x): x is string => !!x))
+    const jaTem = new Set(estado.fornecedores.map((f) => f.nome.trim().toLowerCase()))
+    return (fornecedoresCadastrados ?? []).filter((f) => !jaTem.has(f.nome.trim().toLowerCase()) && [...idsDosProdutos(f)].some((id) => idsCotados.has(id)))
+  }, [fornecedoresCadastrados, estado.itens, estado.fornecedores])
 
   const resultadosBusca = useMemo(() => {
     const termo = buscaProduto.trim().toLowerCase()
@@ -93,7 +109,7 @@ export function CotacaoEditor({
     mudar((e) => seguirMenorPreco({ ...e, precos: { ...e.precos, [itemId]: { ...e.precos[itemId], [fornecedorId]: valor } } }, manuais))
   }
 
-  function escolher(itemId: string, fornecedorId: string) {
+  function escolher(itemId: string, fornecedorId: string | null) {
     const novos = new Set(manuais).add(itemId)
     setManuais(novos)
     mudar((e) => ({ ...e, itens: e.itens.map((it) => (it.id === itemId ? { ...it, escolhidoId: fornecedorId } : it)) }))
@@ -109,6 +125,40 @@ export function CotacaoEditor({
     setErro(null)
     setNovoFornecedor('')
     mudar((e) => ({ ...e, fornecedores: [...e.fornecedores, { id: novoId(), nome, observacoes: '' }] }))
+  }
+
+  function incluirFornecedoresDoCadastro() {
+    mudar((e) => ({ ...e, fornecedores: [...e.fornecedores, ...sugeridosDoCadastro.map((f) => ({ id: novoId(), nome: f.nome, observacoes: '' }))] }))
+  }
+
+  // Foto/print da cotação do fornecedor escolhido: a IA lê, o app preenche os
+  // preços e a pessoa confere antes de gerar os pedidos.
+  async function lerImagem(file: File | undefined) {
+    if (!file || !fornecedorDaImagem) return
+    const forn = estado.fornecedores.find((f) => f.id === fornecedorDaImagem)
+    setErro(null)
+    setLendoImagem(true)
+    try {
+      const leitura = await lerCotacaoDeImagem(
+        file,
+        estado.itens.filter((it) => it.estoqueItemId).map((it) => ({ id: it.estoqueItemId as string, nome: it.produto })),
+      )
+      if (!leitura.legivel) {
+        setErro(leitura.observacoes || 'A imagem não parece ser uma cotação ou está ilegível.')
+        return
+      }
+      const { precos, naoCasados } = precosDaLeitura(estado, leitura)
+      precos.forEach((p) => definirPreco(p.itemId, fornecedorDaImagem, paraTexto(p.preco)))
+      const partes = [`${precos.length} ${precos.length === 1 ? 'preço preenchido' : 'preços preenchidos'} para ${forn?.nome ?? 'o fornecedor'}. Confira os valores antes de gerar os pedidos.`]
+      if (naoCasados.length > 0) partes.push(`Linhas sem correspondência (digite à mão se for o caso): ${naoCasados.join('; ')}.`)
+      if (leitura.observacoes) partes.push(`Observação da leitura: ${leitura.observacoes}`)
+      await avisar(partes.join('\n\n'))
+    } catch (err) {
+      setErro(err instanceof Error ? err.message : 'Não foi possível ler a imagem.')
+    } finally {
+      setLendoImagem(false)
+      if (arquivoRef.current) arquivoRef.current.value = ''
+    }
   }
 
   async function removerFornecedor(id: string) {
@@ -150,7 +200,7 @@ export function CotacaoEditor({
       setEstado((e) => ({ ...e, id }))
       setSujo(false)
       await queryClient.invalidateQueries({ queryKey: COTACOES_KEY })
-      void avisar('Cotação salva. Você pode continuar depois em Estoque e Compras → Cotações.')
+      void avisar('Cotação salva. Você pode continuar depois em Compras → Cotação.')
     }, 'Não foi possível salvar a cotação.')
 
   const gerar = () =>
@@ -166,7 +216,7 @@ export function CotacaoEditor({
         queryClient.invalidateQueries({ queryKey: COTACOES_KEY }),
         queryClient.invalidateQueries({ queryKey: PEDIDOS_COMPRA_KEY }),
       ])
-      await avisar(`${n} ${n === 1 ? 'pedido criado' : 'pedidos criados'}. Acompanhe em Estoque e Compras → Pedidos de Compra.`)
+      await avisar(`${n} ${n === 1 ? 'pedido criado' : 'pedidos criados'}. Acompanhe em Compras → Pedidos de Compra.`)
       onClose()
     }, 'Não foi possível gerar os pedidos.')
 
@@ -238,6 +288,29 @@ export function CotacaoEditor({
               </button>
             </div>
           )}
+          {!bloqueado && sugeridosDoCadastro.length > 0 && (
+            <div style={{ marginTop: 8 }}>
+              <button type="button" className="btn btn-ghost" onClick={incluirFornecedoresDoCadastro}>
+                Incluir fornecedores que vendem estes produtos ({sugeridosDoCadastro.length})
+              </button>
+            </div>
+          )}
+          {!bloqueado && estado.fornecedores.length > 0 && estado.itens.length > 0 && (
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 8 }}>
+              <select value={fornecedorDaImagem} onChange={(e) => setFornecedorDaImagem(e.target.value)} aria-label="Fornecedor da imagem" style={{ maxWidth: 220 }}>
+                <option value="">Ler preços de foto de…</option>
+                {estado.fornecedores.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.nome}
+                  </option>
+                ))}
+              </select>
+              <button type="button" className="btn btn-ghost" disabled={!fornecedorDaImagem || lendoImagem} onClick={() => arquivoRef.current?.click()}>
+                {lendoImagem ? 'Lendo imagem…' : '📷 Foto ou print da cotação'}
+              </button>
+              <input ref={arquivoRef} type="file" accept="image/*" hidden onChange={(e) => void lerImagem(e.target.files?.[0])} />
+            </div>
+          )}
 
           <h4 className="section-label" style={{ marginTop: 20 }}>
             Produtos ({estado.itens.length})
@@ -289,6 +362,12 @@ export function CotacaoEditor({
                   </div>
 
                   {estado.fornecedores.length === 0 && <p className="field-hint">Adicione fornecedores para digitar os preços.</p>}
+                  {estado.fornecedores.length > 0 && (
+                    <label style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 6 }}>
+                      <input type="radio" name={`escolha-${it.id}`} checked={!it.escolhidoId} disabled={bloqueado} onChange={() => escolher(it.id, null)} />
+                      Não comprar agora
+                    </label>
+                  )}
                   {estado.fornecedores.map((f) => {
                     const preco = precoDe(estado.precos, it.id, f.id)
                     const escolhido = it.escolhidoId === f.id

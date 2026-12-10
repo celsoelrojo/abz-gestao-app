@@ -117,3 +117,41 @@ export function findOverdueInfo(
   }
   return null
 }
+
+// Pendências do Checklist só passaram a ser guardadas sem prazo a partir daqui
+// (antes, o app só olhava a semana atual e as mais antigas sumiam). Datas
+// anteriores não viram pendência, pra não ressuscitar meses de histórico.
+export const PENDENCIAS_DESDE = '2026-12-10'
+
+export interface Pendencia {
+  missedDate: string
+  daysLate: number
+}
+
+// TODAS as ocorrências programadas e não concluídas antes de hoje — uma por
+// dia, sem limite de semana. Cada uma só sai da lista quando é concluída (na
+// própria data) ou quando o Administrador a apaga (`descartadas`). Nada antes
+// de a tarefa existir, nem antes de `desdeIso`.
+export function findPendencias(
+  task: Pick<ChecklistTaskRow, 'active' | 'periodicidade' | 'data_unica' | 'dias' | 'semanas_do_mes' | 'created_at'>,
+  todayDate: Date,
+  concluidas: Set<string>,
+  descartadas: Set<string>,
+  desdeIso: string = PENDENCIAS_DESDE,
+): Pendencia[] {
+  if (!task.active) return []
+  const todayIso = isoDate(todayDate)
+  const criadaIso = isoDate(new Date(task.created_at))
+  const inicio = criadaIso > desdeIso ? criadaIso : desdeIso
+  const cursor = new Date(`${inicio}T00:00:00`)
+  const pendencias: Pendencia[] = []
+  while (isoDate(cursor) < todayIso) {
+    const iso = isoDate(cursor)
+    if (isTaskScheduledOn(task, cursor) && !concluidas.has(iso) && !descartadas.has(iso)) {
+      const hoje = new Date(`${todayIso}T00:00:00`)
+      pendencias.push({ missedDate: iso, daysLate: Math.round((hoje.getTime() - cursor.getTime()) / 86400000) })
+    }
+    cursor.setDate(cursor.getDate() + 1)
+  }
+  return pendencias
+}

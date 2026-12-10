@@ -89,6 +89,16 @@ export type ChecklistConclusaoRow = {
 
 // Override do responsável de uma tarefa só pra um dia — sem linha aqui,
 // vale checklist_tasks.responsavel_nome (o padrão da tarefa).
+// Pendência do Checklist (dia programado e não feito) apagada pelo Administrador (0061).
+export type ChecklistPendenciaDescartadaRow = {
+  id: string
+  task_id: number
+  data_referencia: string
+  descartada_por: string | null
+  descartada_por_nome: string | null
+  descartada_em: string
+}
+
 export type ChecklistResponsavelDiaRow = {
   task_id: number
   data_referencia: string
@@ -867,6 +877,7 @@ export type Database = {
       checklist_tasks: TableDef<ChecklistTaskRow>
       checklist_conclusoes: TableDef<ChecklistConclusaoRow>
       checklist_responsavel_dia: TableDef<ChecklistResponsavelDiaRow>
+      checklist_pendencias_descartadas: TableDef<ChecklistPendenciaDescartadaRow>
       printers: TableDef<PrinterRow>
       print_jobs: TableDef<PrintJobRow>
       audit_log: TableDef<AuditLogRow>

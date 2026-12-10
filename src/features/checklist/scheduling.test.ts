@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findOverdueInfo, getUpcomingDays, getWeekDates, isTaskScheduledOn } from './scheduling'
+import { findOverdueInfo, findPendencias, getUpcomingDays, getWeekDates, isTaskScheduledOn } from './scheduling'
 import { diaOperacional, isoDate } from '../../lib/date'
 import type { ChecklistTaskRow } from '../../types/database'
 
@@ -164,5 +164,37 @@ describe('findOverdueInfo', () => {
     const task = makeTask({ periodicidade: 'Diária', active: false })
     const week = getWeekDates(d('2026-08-27'))
     expect(findOverdueInfo(task, week, d('2026-08-27'), [])).toBeNull()
+  })
+})
+
+describe('findPendencias', () => {
+  const criada = '2026-08-01T12:00:00Z'
+  it('lista cada dia não feito, inclusive de semanas anteriores', () => {
+    const task = makeTask({ periodicidade: 'Semanal', dias: ['Segunda'], created_at: criada })
+    // Hoje quarta 09/09; segundas 24/08, 31/08 e 07/09 não feitas.
+    const p = findPendencias(task, d('2026-09-09'), new Set(), new Set(), '2026-08-20')
+    expect(p.map((x) => x.missedDate)).toEqual(['2026-08-24', '2026-08-31', '2026-09-07'])
+    expect(p[0].daysLate).toBe(16)
+  })
+
+  it('fazer um dia depois não apaga os dias anteriores ainda pendentes', () => {
+    const task = makeTask({ periodicidade: 'Diária', created_at: criada })
+    const p = findPendencias(task, d('2026-08-27'), new Set(['2026-08-25']), new Set(), '2026-08-24')
+    expect(p.map((x) => x.missedDate)).toEqual(['2026-08-24', '2026-08-26'])
+  })
+
+  it('só sai da lista concluída na própria data ou apagada pelo Administrador; hoje nunca é pendência', () => {
+    const task = makeTask({ periodicidade: 'Diária', created_at: criada })
+    const p = findPendencias(task, d('2026-08-27'), new Set(['2026-08-24']), new Set(['2026-08-25']), '2026-08-24')
+    expect(p.map((x) => x.missedDate)).toEqual(['2026-08-26'])
+  })
+
+  it('não cria pendência antes de a tarefa existir, nem antes do início', () => {
+    const task = makeTask({ periodicidade: 'Diária', created_at: '2026-08-26T15:00:00Z' })
+    expect(findPendencias(task, d('2026-08-28'), new Set(), new Set(), '2026-08-01').map((x) => x.missedDate)).toEqual([
+      '2026-08-26',
+      '2026-08-27',
+    ])
+    expect(findPendencias(makeTask({ periodicidade: 'Diária', created_at: criada }), d('2026-08-28'), new Set(), new Set(), '2026-08-27')).toHaveLength(1)
   })
 })

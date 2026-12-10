@@ -1,9 +1,9 @@
 import { useCallback, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { isFullAdmin, isManager, useAuthStore } from '../../store/authStore'
+import { isAdministrador, isFullAdmin, isManager, useAuthStore } from '../../store/authStore'
 import { confirmar } from '../../store/confirmStore'
 import { mensagemDeErro } from '../../lib/mensagemDeErro'
-import { formatDateBR, formatWeekdayLong, isoDate, weekdayNameForDate } from '../../lib/date'
+import { diaOperacional, formatDateBR, formatWeekdayLong, isoDate, weekdayNameForDate } from '../../lib/date'
 import { useDiaOperacional } from '../../lib/useDiaOperacional'
 import { supabase } from '../../lib/supabaseClient'
 import { toPrinterConfig } from '../../lib/printing/mappers'
@@ -11,14 +11,17 @@ import { enqueuePrintJob } from '../../lib/printing/printQueue'
 import { SetorFiltroSelect } from '../../components/SetorFiltroSelect'
 import { useEstoqueItens } from '../estoque/useEstoque'
 import { useFichasProducao } from '../fichas/useFichasProducao'
-import { findOverdueInfo, getUpcomingDays, getWeekDates, isTaskScheduledOn } from './scheduling'
+import { PENDENCIAS_DESDE, findOverdueInfo, findPendencias, getUpcomingDays, getWeekDates, isTaskScheduledOn } from './scheduling'
 import {
+  PENDENCIAS_DESCARTADAS_KEY,
+  apagarPendencia,
   definirResponsavelDia,
   removerResponsavelDia,
   useChecklistConclusoesRange,
   useChecklistRealtime,
   useChecklistResponsavelDiaRange,
   useChecklistTasks,
+  usePendenciasDescartadas,
   useResponsaveisDisponiveis,
 } from './useChecklistTasks'
 import { checklistFotoUrl, completeTask, resolveJustificativaAtraso, uncompleteTask } from './completeTask'
@@ -54,10 +57,13 @@ export function ChecklistPage() {
   const upcomingDays = useMemo(() => getUpcomingDays(5, today), [today])
   const upcomingEndIso = isoDate(upcomingDays[upcomingDays.length - 1])
   const { data: tasks, isLoading: loadingTasks } = useChecklistTasks()
+  // Conclusões desde o início das pendências (dia não feito nunca some), ou da
+  // semana, o que vier antes.
   const { data: conclusoesRange, isLoading: loadingConclusoes } = useChecklistConclusoesRange(
-    weekStartIso,
+    PENDENCIAS_DESDE < weekStartIso ? PENDENCIAS_DESDE : weekStartIso,
     upcomingEndIso,
   )
+  const { data: pendenciasDescartadas } = usePendenciasDescartadas()
   const { data: responsavelDiaRange } = useChecklistResponsavelDiaRange(weekStartIso, upcomingEndIso)
   useChecklistRealtime()
   // Só pra montar a caixa de conclusão de tarefas "envolve produção" —
@@ -71,6 +77,8 @@ export function ChecklistPage() {
     task: ChecklistTaskRow
     missedDate: string
     daysLate: number
+    // Data gravada na conclusão: o dia perdido (pendência) ou hoje (pagamento de freelancer).
+    dataConclusao: string
   } | null>(null)
   const [pendingAntecipacao, setPendingAntecipacao] = useState<{ task: ChecklistTaskRow; dateIso: string } | null>(
     null,
@@ -140,14 +148,25 @@ export function ChecklistPage() {
     return map
   }, [conclusoesRange])
 
-  const overdueByTaskId = useMemo(() => {
-    const map = new Map<number, { missedDate: string; daysLate: number }>()
-    visibleTasks.forEach((t) => {
-      const info = findOverdueInfo(t, week, today, completedDatesByTask.get(t.id) ?? [])
-      if (info) map.set(t.id, info)
+  // Cada dia programado e não feito é uma pendência própria — fazer a tarefa
+  // atrasada conclui AQUELE dia, sem tocar no de hoje. Só some quando é feita
+  // ou quando o Administrador apaga.
+  const pendencias = useMemo(() => {
+    const descartadasPorTask = new Map<number, Set<string>>()
+    ;(pendenciasDescartadas ?? []).forEach((p) => {
+      const s = descartadasPorTask.get(p.task_id) ?? new Set<string>()
+      s.add(p.data_referencia)
+      descartadasPorTask.set(p.task_id, s)
     })
-    return map
-  }, [visibleTasks, completedDatesByTask, week, today])
+    return visibleTasks
+      .flatMap((t) =>
+        findPendencias(t, today, new Set(completedDatesByTask.get(t.id) ?? []), descartadasPorTask.get(t.id) ?? new Set()).map((info) => ({
+          task: t,
+          ...info,
+        })),
+      )
+      .sort((a, b) => a.missedDate.localeCompare(b.missedDate) || a.task.title.localeCompare(b.task.title, 'pt-BR'))
+  }, [visibleTasks, completedDatesByTask, pendenciasDescartadas, today])
 
   // Seção exclusiva do Administrador — "Pagar freelancer" é sincronizada
   // automaticamente pela Escala (trigger no banco) e nunca aparece nas listas
@@ -175,21 +194,21 @@ export function ChecklistPage() {
   // nenhum outro lugar, então precisa aparecer aqui.
   const lateResolvedToday = useMemo(() => {
     return (conclusoesRange ?? [])
-      .filter((c) => c.data_referencia === todayIso && c.justificativa_atraso)
+      .filter((c) => c.justificativa_atraso && isoDate(diaOperacional(new Date(c.completed_at))) === todayIso)
       .filter((c) => isFullAdmin(profile) || !c.justificativa_atraso_dismissed)
       .map((c) => ({ conclusao: c, task: visibleTasks.find((t) => t.id === c.task_id) }))
       .filter((e): e is { conclusao: ChecklistConclusaoRow; task: ChecklistTaskRow } => !!e.task)
   }, [conclusoesRange, visibleTasks, profile, todayIso])
 
   const todayGroups = useMemo(() => {
-    const scheduledToday = visibleTasks.filter((t) => isTaskScheduledOn(t, today) && !overdueByTaskId.has(t.id))
+    const scheduledToday = visibleTasks.filter((t) => isTaskScheduledOn(t, today))
     const groups = new Map<string, ChecklistTaskRow[]>()
     scheduledToday.forEach((t) => {
       if (!groups.has(t.setor)) groups.set(t.setor, [])
       groups.get(t.setor)!.push(t)
     })
     return [...groups.entries()]
-  }, [visibleTasks, overdueByTaskId, today])
+  }, [visibleTasks, today])
 
   // Administrador vê tarefas de todos os setores misturadas — sem sinalizar
   // de qual setor é cada uma, fica ambíguo. Gestor de setor e perfis de
@@ -324,12 +343,29 @@ export function ChecklistPage() {
       setPendingAntecipacao({ task, dateIso })
       return
     }
-    const overdue = dateIso === todayIso ? (overdueByTaskId.get(task.id) ?? overdueByFreelancerTaskId.get(task.id)) : undefined
+    const overdue = dateIso === todayIso ? overdueByFreelancerTaskId.get(task.id) : undefined
     if (overdue) {
-      setPendingAtraso({ task, missedDate: overdue.missedDate, daysLate: overdue.daysLate })
+      setPendingAtraso({ task, missedDate: overdue.missedDate, daysLate: overdue.daysLate, dataConclusao: todayIso })
       return
     }
     await proceedToComplete(task, dateIso, {})
+  }
+
+  // Pendência de um dia passado: pede a justificativa e grava a conclusão na
+  // data em que a tarefa deveria ter sido feita.
+  function handleConcluirPendencia(task: ChecklistTaskRow, missedDate: string, daysLate: number) {
+    setPendingAtraso({ task, missedDate, daysLate, dataConclusao: missedDate })
+  }
+
+  async function handleApagarPendencia(task: ChecklistTaskRow, missedDate: string) {
+    if (!profile) return
+    if (!(await confirmar(`Apagar a pendência "${task.title}" de ${formatDateBR(missedDate)}? Ela sai da lista de atrasadas e fica registrada na Auditoria.`))) return
+    try {
+      await apagarPendencia(task.id, missedDate, { id: profile.id, nome: profile.nome })
+      await queryClient.invalidateQueries({ queryKey: PENDENCIAS_DESCARTADAS_KEY })
+    } catch (err) {
+      window.alert(mensagemDeErro(err, 'Não foi possível apagar a pendência.'))
+    }
   }
 
   async function handlePhotoSelected(file: File | undefined) {
@@ -419,25 +455,24 @@ export function ChecklistPage() {
           </section>
         )}
 
-        {(overdueByTaskId.size > 0 || lateResolvedToday.length > 0) && (
+        {(pendencias.length > 0 || lateResolvedToday.length > 0) && (
           <section className="overdue-section">
             <div className="overdue-section-header">
               <h3 className="overdue-section-title">Tarefas Atrasadas</h3>
             </div>
             <div className="overdue-tasks-list">
-              {visibleTasks
-                .filter((t) => overdueByTaskId.has(t.id))
-                .map((t) => {
-                  const info = overdueByTaskId.get(t.id)!
+              {pendencias.map(({ task: t, missedDate, daysLate }) => {
                   return (
                     <TaskRow
-                      key={`overdue-${t.id}`}
+                      key={`overdue-${t.id}-${missedDate}`}
                       task={t}
-                      dateIso={todayIso}
+                      dateIso={missedDate}
                       completed={false}
-                      overdueDaysLate={info.daysLate}
-                      busy={busyKey === keyFor(t.id, todayIso)}
-                      onToggle={() => handleToggle(t, todayIso)}
+                      overdueDaysLate={daysLate}
+                      overdueMissedDate={missedDate}
+                      onApagarPendencia={isAdministrador(profile) ? () => handleApagarPendencia(t, missedDate) : undefined}
+                      busy={busyKey === keyFor(t.id, missedDate)}
+                      onToggle={() => handleConcluirPendencia(t, missedDate, daysLate)}
                       showAntecipadaBadge={false}
                       showSetorBadge={showSetorBadges}
                       responsavelNome={responsavelEfetivo(t, todayIso)}
@@ -483,7 +518,7 @@ export function ChecklistPage() {
         )}
 
         <section className="today-section">
-          {todayGroups.length === 0 && overdueByTaskId.size === 0 && lateResolvedToday.length === 0 && (
+          {todayGroups.length === 0 && pendencias.length === 0 && lateResolvedToday.length === 0 && (
             <div className="empty-state">Nenhuma tarefa programada para hoje.</div>
           )}
           {todayGroups.map(([setor, setorTasks]) => (
@@ -574,9 +609,9 @@ export function ChecklistPage() {
           message={`"${pendingAtraso.task.title}" estava programada para ${formatDateBR(pendingAtraso.missedDate)} (${pendingAtraso.daysLate} ${pendingAtraso.daysLate === 1 ? 'dia' : 'dias'} em atraso). Explique o motivo para concluir.`}
           onCancel={() => setPendingAtraso(null)}
           onConfirm={(texto) => {
-            const { task, missedDate, daysLate } = pendingAtraso
+            const { task, missedDate, daysLate, dataConclusao } = pendingAtraso
             setPendingAtraso(null)
-            proceedToComplete(task, todayIso, { justificativaAtraso: { texto, missedDate, daysLate } })
+            proceedToComplete(task, dataConclusao, { justificativaAtraso: { texto, missedDate, daysLate } })
           }}
         />
       )}
@@ -875,6 +910,8 @@ function TaskRow({
   completed,
   conclusao,
   overdueDaysLate,
+  overdueMissedDate,
+  onApagarPendencia,
   busy,
   onToggle,
   showAntecipadaBadge,
@@ -889,6 +926,8 @@ function TaskRow({
   completed: boolean
   conclusao?: ChecklistConclusaoRow
   overdueDaysLate?: number
+  overdueMissedDate?: string
+  onApagarPendencia?: () => void
   busy: boolean
   onToggle: () => void
   showAntecipadaBadge: boolean
@@ -926,7 +965,13 @@ function TaskRow({
         </div>
         {overdueDaysLate != null && (
           <div className="task-overdue-meta">
+            {overdueMissedDate ? `Programada para ${formatDateBR(overdueMissedDate)} · ` : ''}
             {overdueDaysLate} {overdueDaysLate === 1 ? 'dia' : 'dias'} em atraso
+            {onApagarPendencia && (
+              <button type="button" className="icon-btn danger" title="Apagar pendência (só Administrador)" onClick={onApagarPendencia} style={{ marginLeft: 8 }}>
+                🗑
+              </button>
+            )}
           </div>
         )}
         {task.description && <div className="task-desc">{task.description}</div>}

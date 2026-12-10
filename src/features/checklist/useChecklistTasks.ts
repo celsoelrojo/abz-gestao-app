@@ -1,7 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { supabase } from '../../lib/supabaseClient'
-import type { ChecklistConclusaoRow, ChecklistResponsavelDiaRow, ChecklistTaskRow, Setor } from '../../types/database'
+import type {
+  ChecklistConclusaoRow,
+  ChecklistPendenciaDescartadaRow,
+  ChecklistResponsavelDiaRow,
+  ChecklistTaskRow,
+  Setor,
+} from '../../types/database'
 
 export const CHECKLIST_TASKS_KEY = ['checklist_tasks']
 export const CHECKLIST_TASKS_ALL_KEY = ['checklist_tasks', 'all']
@@ -149,6 +155,9 @@ export function useChecklistRealtime() {
           predicate: (q) => q.queryKey[0] === 'checklist_conclusoes' || q.queryKey[0] === 'checklist_resumo_dia',
         })
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'checklist_pendencias_descartadas' }, () => {
+        queryClient.invalidateQueries({ queryKey: PENDENCIAS_DESCARTADAS_KEY })
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'checklist_responsavel_dia' }, () => {
         queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'checklist_responsavel_dia' })
       })
@@ -158,4 +167,26 @@ export function useChecklistRealtime() {
       supabase.removeChannel(channel)
     }
   }, [queryClient])
+}
+
+export const PENDENCIAS_DESCARTADAS_KEY = ['checklist_pendencias_descartadas']
+
+// Pendências que o Administrador apagou — saem da lista de atrasadas.
+export function usePendenciasDescartadas() {
+  return useQuery({
+    queryKey: PENDENCIAS_DESCARTADAS_KEY,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('checklist_pendencias_descartadas').select('*')
+      if (error) throw error
+      return data as ChecklistPendenciaDescartadaRow[]
+    },
+  })
+}
+
+// Só o Administrador (RLS). Guarda quem apagou, pra auditoria.
+export async function apagarPendencia(taskId: number, dataReferencia: string, profile: { id: string; nome: string }): Promise<void> {
+  const { error } = await supabase
+    .from('checklist_pendencias_descartadas')
+    .insert({ task_id: taskId, data_referencia: dataReferencia, descartada_por: profile.id, descartada_por_nome: profile.nome })
+  if (error) throw error
 }

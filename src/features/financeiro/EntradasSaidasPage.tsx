@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ChangeEvent } from 'react'
+import { useCallback, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { lerPlanilha } from '../../lib/planilhaXlsx'
 import { mensagemDeErro } from '../../lib/mensagemDeErro'
@@ -7,7 +7,19 @@ import { isAdministrador, useAuthStore } from '../../store/authStore'
 import { formatBRL } from './contaHelpers'
 import { lancamentosDoExtrato, mesDoLancamento, resumoMensal, rotuloMes, type LinhaTipo, type ResumoMes } from './extratoHelpers'
 import { FinanceiroAbas } from './FinanceiroAbas'
-import { apagarMes, EXTRATO_KEY, importarLancamentos, useExtratoLancamentos, type ExtratoLancamentoRow } from './useExtrato'
+import { apagarMes, EXTRATO_KEY, importarLancamentos, useDestinatariosClassificados, useExtratoLancamentos, type ExtratoLancamentoRow } from './useExtrato'
+import { agruparDestinatarios, CATEGORIA_RETENCAO, documentosProprios, idsDeRetencao, recorrentes, saidasPorCategoria, type ContextoSugestao } from './destinatariosHelpers'
+import { DestinatariosView } from './DestinatariosView'
+import { RecorrentesView } from './RecorrentesView'
+import { useContasPagar } from './useContasPagar'
+import { useFornecedores } from '../compras/useFornecedores'
+
+type Visao = 'meses' | 'destinatarios' | 'recorrentes'
+const VISOES: { chave: Visao; rotulo: string }[] = [
+  { chave: 'meses', rotulo: 'Mês a mês' },
+  { chave: 'destinatarios', rotulo: 'Para quem pagamos' },
+  { chave: 'recorrentes', rotulo: 'Recorrentes' },
+]
 
 const corDoResultado = (v: number) => (v > 0 ? 'var(--success)' : v < 0 ? 'var(--danger)' : 'var(--text-primary)')
 const horaBR = (iso: string) =>
@@ -25,6 +37,37 @@ export function EntradasSaidasPage() {
   const [aberto, setAberto] = useState<string | null>(null)
 
   const meses = useMemo(() => resumoMensal(lancamentos ?? []), [lancamentos])
+  const [visao, setVisao] = useState<Visao>('meses')
+  const { data: classificacoesData } = useDestinatariosClassificados()
+  const { data: contas } = useContasPagar()
+  const { data: fornecedores } = useFornecedores()
+  const classificacoes = useMemo(() => classificacoesData ?? new Map<string, string>(), [classificacoesData])
+  const ctx: ContextoSugestao = useMemo(
+    () => ({
+      cnpjsDeNotas: new Set((contas ?? []).map((c) => (c.fornecedor_cnpj ?? '').replace(/\D/g, '')).filter((c) => c.length === 14)),
+      nomesFornecedores: (fornecedores ?? []).map((f) => f.nome),
+      documentosProprios: documentosProprios(lancamentos ?? []),
+    }),
+    [contas, fornecedores, lancamentos],
+  )
+  const retencao = useMemo(() => idsDeRetencao(lancamentos ?? []), [lancamentos])
+  const porMesLancamentos = useMemo(() => {
+    const mapa = new Map<string, ExtratoLancamentoRow[]>()
+    for (const l of lancamentos ?? []) {
+      const m = mesDoLancamento(l.data_hora)
+      mapa.set(m, [...(mapa.get(m) ?? []), l])
+    }
+    return mapa
+  }, [lancamentos])
+  const destinatariosDe = useCallback(
+    (mes: string | 'todos') => agruparDestinatarios(mes === 'todos' ? (lancamentos ?? []) : (porMesLancamentos.get(mes) ?? []), classificacoes, ctx),
+    [lancamentos, porMesLancamentos, classificacoes, ctx],
+  )
+  const listaMeses = useMemo(() => meses.map((m) => m.mes), [meses])
+  const listaRecorrentes = useMemo(
+    () => (listaMeses.length ? recorrentes(destinatariosDe('todos'), listaMeses, listaMeses[0]) : []),
+    [destinatariosDe, listaMeses],
+  )
 
   async function aoEscolherArquivo(e: ChangeEvent<HTMLInputElement>) {
     const arquivo = e.target.files?.[0]
@@ -88,13 +131,27 @@ export function EntradasSaidasPage() {
       {error && <p className="login-error">{mensagemDeErro(error, 'Não foi possível carregar os lançamentos.')}</p>}
       {!isLoading && !error && meses.length === 0 && <div className="empty-state">Nenhum extrato importado ainda.</div>}
 
-      {meses.map((m) => (
+      {meses.length > 0 && (
+        <div className="sector-filter" style={{ margin: '8px 0 16px', flexWrap: 'wrap' }}>
+          {VISOES.map((v) => (
+            <button key={v.chave} type="button" className={`sector-filter-btn ${visao === v.chave ? 'active' : ''}`} onClick={() => setVisao(v.chave)}>
+              {v.rotulo}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {visao === 'destinatarios' && meses.length > 0 && <DestinatariosView meses={listaMeses} porMes={destinatariosDe} />}
+      {visao === 'recorrentes' && meses.length > 0 && <RecorrentesView lista={listaRecorrentes} meses={listaMeses} mesReferencia={listaMeses[0] ?? null} />}
+
+      {visao === 'meses' && meses.map((m) => (
         <MesCard
           key={m.mes}
           resumo={m}
           aberto={aberto === m.mes}
           onAlternar={() => setAberto(aberto === m.mes ? null : m.mes)}
-          lancamentos={aberto === m.mes ? (lancamentos ?? []).filter((l) => mesDoLancamento(l.data_hora) === m.mes) : []}
+          lancamentos={aberto === m.mes ? (porMesLancamentos.get(m.mes) ?? []) : []}
+          categorias={saidasPorCategoria(porMesLancamentos.get(m.mes) ?? [], classificacoes, ctx, retencao)}
           onApagar={isAdministrador(profile) ? () => aoApagarMes(m) : undefined}
         />
       ))}
@@ -107,14 +164,17 @@ function MesCard({
   aberto,
   onAlternar,
   lancamentos,
+  categorias,
   onApagar,
 }: {
   resumo: ResumoMes
   aberto: boolean
   onAlternar: () => void
   lancamentos: ExtratoLancamentoRow[]
+  categorias: LinhaTipo[]
   onApagar?: () => void
 }) {
+  const retido = categorias.find((c) => c.tipo === CATEGORIA_RETENCAO)?.total ?? 0
   const [filtro, setFiltro] = useState<'todos' | 'entradas' | 'saidas'>('todos')
   const visiveis = lancamentos.filter((l) => filtro === 'todos' || (filtro === 'entradas' ? Number(l.valor) > 0 : Number(l.valor) < 0 || Number(l.tarifa) > 0))
 
@@ -133,6 +193,14 @@ function MesCard({
           cor={corDoResultado(m.resultado)}
           detalhe={m.saldoFinal != null ? `saldo no fim do mês: ${formatBRL(m.saldoFinal)}` : 'resultado do mês'}
         />
+        {retido > 0 && (
+          <Card
+            titulo={CATEGORIA_RETENCAO}
+            valor={formatBRL(retido)}
+            cor="var(--gold-bright)"
+            detalhe={`retido automaticamente (${m.entradas > 0 ? Math.round((retido / m.entradas) * 1000) / 10 : 0}% das entradas), já incluído nas saídas`}
+          />
+        )}
       </div>
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
@@ -150,11 +218,7 @@ function MesCard({
         <div style={{ marginTop: 12 }}>
           <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
             <PorTipo titulo="Entradas por tipo" linhas={m.entradasPorTipo} total={m.entradas} />
-            <PorTipo
-              titulo="Saídas por tipo"
-              linhas={m.tarifas > 0 ? [...m.saidasPorTipo, { tipo: 'Tarifas', total: m.tarifas, quantidade: 0 }] : m.saidasPorTipo}
-              total={m.saidas}
-            />
+            <PorTipo titulo="Saídas por categoria" linhas={categorias} total={m.saidas} />
           </div>
 
           <div className="sector-filter" style={{ margin: '16px 0 8px' }}>

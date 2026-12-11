@@ -33,7 +33,7 @@ describe('lancamentosDoExtrato', () => {
     expect(ignoradas).toBe(1)
     expect(lancamentos).toHaveLength(2)
     const [deb, cred] = lancamentos
-    expect(deb).toMatchObject({ conta: 'Stone 123-4', movimentacao: 'Débito', valor: -207.76, tarifa: 0, contraparte_nome: 'PIX Marketplace', saldo_depois: 14271.14 })
+    expect(deb).toMatchObject({ conta: 'Stone 123-4', conta_documento: '00.000.000/0001-00', movimentacao: 'Débito', valor: -207.76, tarifa: 0, contraparte_nome: 'PIX Marketplace', saldo_depois: 14271.14 })
     expect(cred).toMatchObject({ conta: 'Stone 123-4', valor: 51.7, tarifa: 0.28, contraparte_nome: 'Fulana', contraparte_documento: '***.312.165-**' })
     expect(cred.chave).toBe('Stone 123-4|2026-11-01T00:18:00-03:00|51.70|5026.56|Transação')
   })

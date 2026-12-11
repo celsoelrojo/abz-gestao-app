@@ -55,6 +55,12 @@ export async function importarLancamentos(lancamentos: LancamentoExtrato[]): Pro
     if (error) throw error
     novos += data?.length ?? 0
   }
+  // Lançamentos gravados antes de existir conta_documento ganham o dado agora.
+  const contas = new Map(lancamentos.filter((l) => l.conta_documento).map((l) => [l.conta, l.conta_documento!]))
+  for (const [conta, documento] of contas) {
+    const { error } = await supabase.from('extrato_lancamentos').update({ conta_documento: documento }).eq('conta', conta).is('conta_documento', null)
+    if (error) throw error
+  }
   return { novos, repetidos: lancamentos.length - novos }
 }
 
@@ -67,5 +73,40 @@ export async function apagarMes(mes: string): Promise<void> {
     .delete()
     .gte('data_hora', `${mes}-01T00:00:00-03:00`)
     .lt('data_hora', `${proximo}-01T00:00:00-03:00`)
+  if (error) throw error
+}
+
+// ---- Categorias dos destinatários (0066) ----
+
+export const DESTINATARIOS_KEY = ['extrato_destinatarios']
+
+export function useDestinatariosClassificados() {
+  const queryClient = useQueryClient()
+  useEffect(() => {
+    const channel = supabase
+      .channel('extrato_destinatarios:all')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'extrato_destinatarios' }, () => {
+        void queryClient.invalidateQueries({ queryKey: DESTINATARIOS_KEY })
+      })
+      .subscribe()
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [queryClient])
+
+  return useQuery({
+    queryKey: DESTINATARIOS_KEY,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('extrato_destinatarios').select('chave, categoria')
+      if (error) throw error
+      return new Map((data ?? []).map((d) => [d.chave as string, d.categoria as string]))
+    },
+  })
+}
+
+export async function salvarCategoriaDestinatario(d: { chave: string; nome: string; documento: string | null }, categoria: string): Promise<void> {
+  const { error } = await supabase
+    .from('extrato_destinatarios')
+    .upsert({ chave: d.chave, nome: d.nome, documento: d.documento, categoria, atualizado_em: new Date().toISOString() }, { onConflict: 'chave' })
   if (error) throw error
 }

@@ -93,6 +93,7 @@ export type ChecklistConclusaoRow = {
 export type ExtratoLancamentoRow = {
   id: string
   conta: string
+  conta_documento: string | null
   data_hora: string
   movimentacao: 'Crédito' | 'Débito'
   tipo: string
@@ -108,6 +109,17 @@ export type ExtratoLancamentoRow = {
   chave: string
   importado_por: string | null
   importado_em: string
+}
+
+// Categoria de um destinatário dos pagamentos do extrato (0066).
+export type ExtratoDestinatarioRow = {
+  id: string
+  chave: string
+  nome: string
+  documento: string | null
+  categoria: string
+  atualizado_por: string | null
+  atualizado_em: string
 }
 
 // Aviso para o Administrador (0062), ex.: gestor desativou uma tarefa.
@@ -917,6 +929,7 @@ export type Database = {
       checklist_pendencias_descartadas: TableDef<ChecklistPendenciaDescartadaRow>
       avisos_administrador: TableDef<AvisoAdministradorRow>
       extrato_lancamentos: TableDef<ExtratoLancamentoRow>
+      extrato_destinatarios: TableDef<ExtratoDestinatarioRow>
       printers: TableDef<PrinterRow>
       print_jobs: TableDef<PrintJobRow>
       audit_log: TableDef<AuditLogRow>

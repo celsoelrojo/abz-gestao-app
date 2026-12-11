@@ -5,6 +5,8 @@
 
 export interface LancamentoExtrato {
   conta: string
+  // CNPJ/CPF da própria conta (para reconhecer transferência entre contas da empresa).
+  conta_documento: string | null
   data_hora: string
   movimentacao: 'Crédito' | 'Débito'
   tipo: string
@@ -103,10 +105,12 @@ export function lancamentosDoExtrato(linhas: string[][]): ResultadoLeitura {
     const nossaInst = vazio(cel(l, credito ? 'destinoInstituicao' : 'origemInstituicao'))
     const nossaConta = vazio(cel(l, credito ? 'destinoConta' : 'origemConta'))
     const conta = [nossaInst?.split(/\s+/)[0], nossaConta].filter(Boolean).join(' ') || 'Conta'
+    const contaDocumento = vazio(cel(l, credito ? 'destinoDocumento' : 'origemDocumento'))
     const tipo = (cel(l, 'tipo') ?? '').trim() || '—'
     const saldoDepois = lerValor(cel(l, 'saldoDepois'))
     lancamentos.push({
       conta,
+      conta_documento: contaDocumento,
       data_hora: data,
       movimentacao,
       tipo,

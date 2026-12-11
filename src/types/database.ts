@@ -89,6 +89,27 @@ export type ChecklistConclusaoRow = {
 
 // Override do responsável de uma tarefa só pra um dia — sem linha aqui,
 // vale checklist_tasks.responsavel_nome (o padrão da tarefa).
+// Financeiro > Entradas e saídas (0065): linha do extrato do banco.
+export type ExtratoLancamentoRow = {
+  id: string
+  conta: string
+  data_hora: string
+  movimentacao: 'Crédito' | 'Débito'
+  tipo: string
+  valor: number
+  tarifa: number
+  saldo_antes: number | null
+  saldo_depois: number | null
+  situacao: string | null
+  contraparte_nome: string | null
+  contraparte_documento: string | null
+  contraparte_instituicao: string | null
+  nosso_numero: string | null
+  chave: string
+  importado_por: string | null
+  importado_em: string
+}
+
 // Aviso para o Administrador (0062), ex.: gestor desativou uma tarefa.
 export type AvisoAdministradorRow = {
   id: string
@@ -895,6 +916,7 @@ export type Database = {
       checklist_responsavel_dia: TableDef<ChecklistResponsavelDiaRow>
       checklist_pendencias_descartadas: TableDef<ChecklistPendenciaDescartadaRow>
       avisos_administrador: TableDef<AvisoAdministradorRow>
+      extrato_lancamentos: TableDef<ExtratoLancamentoRow>
       printers: TableDef<PrinterRow>
       print_jobs: TableDef<PrintJobRow>
       audit_log: TableDef<AuditLogRow>

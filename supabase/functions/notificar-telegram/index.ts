@@ -26,6 +26,7 @@ import {
   somarDiasIso,
   tarefaAgendadaEm,
   dataEmBrasilia,
+  esc,
   type TarefaDoDia,
 } from '../_shared/agenda.ts'
 import { mensagemNovaRequisicao, mensagensRequisicoesAbertas, type RequisicaoAviso } from '../_shared/requisicoes.ts'
@@ -211,6 +212,26 @@ Deno.serve(async (req) => {
       return mensagensRequisicoesAbertas(doDestino).map((texto) => ({ ...d, texto }))
     })
     return json(await enviar(token, mensagens))
+  }
+
+  // Aviso para o Administrador (ex.: gestor desativou uma tarefa). Vai só aos
+  // destinos de "todos os setores" (dono / administração).
+  if (tipo === 'aviso_admin' && doBanco) {
+    const { data: aviso, error } = await admin
+      .from('avisos_administrador')
+      .select('titulo, detalhe')
+      .eq('id', String(body.aviso_id ?? ''))
+      .maybeSingle()
+    if (error) return json({ error: 'Não foi possível ler o aviso.' }, 500)
+    if (!aviso) return json({ ok: true, enviadas: 0 })
+    const { data: destinos } = await admin
+      .from('notificacao_destinos')
+      .select('id, nome, setor, chat_id')
+      .eq('ativo', true)
+      .is('setor', null)
+      .not('chat_id', 'is', null)
+    const texto = [`⚠️ <b>${esc(aviso.titulo)}</b>`, aviso.detalhe ? esc(aviso.detalhe) : ''].filter(Boolean).join('\n')
+    return json(await enviar(token, ((destinos ?? []) as Destino[]).map((d) => ({ ...d, texto }))))
   }
 
   if (tipo === 'pendencias') {

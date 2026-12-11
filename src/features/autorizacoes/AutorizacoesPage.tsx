@@ -5,6 +5,7 @@ import { confirmar } from '../../store/confirmStore'
 import { isAdministrador, useAuthStore } from '../../store/authStore'
 import { pedidosPendentes, resumirDados, rotuloTabela, STATUS_PEDIDO_LABEL } from './exclusaoHelpers'
 import { resolverExclusao, SOLICITACOES_KEY, useSolicitacoes } from './useSolicitacoes'
+import { AVISOS_ADMIN_KEY, marcarAvisoLido, useAvisosAdmin } from './useAvisosAdmin'
 import type { SolicitacaoExclusaoRow } from '../../types/database'
 
 const dataHora = (iso: string) => `${formatDateBR(iso.slice(0, 10))} ${new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
@@ -15,6 +16,19 @@ export function AutorizacoesPage() {
   const profile = useAuthStore((s) => s.profile)
   const decide = isAdministrador(profile)
   const { data: pedidos, isLoading, error } = useSolicitacoes()
+  const queryClient = useQueryClient()
+  const { data: avisos } = useAvisosAdmin()
+  const avisosNaoLidos = (avisos ?? []).filter((a) => !a.lido_em)
+  const avisosLidos = (avisos ?? []).filter((a) => a.lido_em).slice(0, 20)
+
+  async function marcarLido(id: string) {
+    try {
+      await marcarAvisoLido(id, profile?.nome ?? '')
+      await queryClient.invalidateQueries({ queryKey: AVISOS_ADMIN_KEY })
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Não foi possível marcar como lido.')
+    }
+  }
 
   const pendentes = (pedidos ?? []).filter((p) => p.status === 'pendente')
   const encerrados = (pedidos ?? []).filter((p) => p.status !== 'pendente')
@@ -31,6 +45,33 @@ export function AutorizacoesPage() {
           </p>
         </div>
       </div>
+
+      {decide && (avisos ?? []).length > 0 && (
+        <>
+          <h3 className="section-label">Avisos ({avisosNaoLidos.length} não {avisosNaoLidos.length === 1 ? 'lido' : 'lidos'})</h3>
+          <div className="manage-list" style={{ marginBottom: 28 }}>
+            {[...avisosNaoLidos, ...avisosLidos].map((a) => (
+              <div className="manage-row" key={a.id} style={a.lido_em ? { opacity: 0.6 } : undefined}>
+                <div className="manage-row-info">
+                  <strong>{a.titulo}</strong>
+                  <span>
+                    {a.detalhe ? `${a.detalhe} · ` : ''}
+                    {dataHora(a.criado_em)}
+                    {a.lido_em ? ` · lido` : ''}
+                  </span>
+                </div>
+                {!a.lido_em && (
+                  <div className="manage-row-actions">
+                    <button type="button" className="btn btn-ghost" onClick={() => marcarLido(a.id)}>
+                      Marcar como lido
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
 
       {isLoading && <div className="empty-state">Carregando…</div>}
       {error && <p className="login-error">Não foi possível carregar os pedidos.</p>}

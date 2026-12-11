@@ -5,6 +5,7 @@ import { useChecklistRealtime } from '../checklist/useChecklistTasks'
 import { FreelancerHomePage } from '../freelancer/FreelancerHomePage'
 import { MensagensImportantesPanel } from '../mensagens/MensagensImportantesPanel'
 import { useSolicitacoes } from '../autorizacoes/useSolicitacoes'
+import { useAvisosAdmin } from '../autorizacoes/useAvisosAdmin'
 import { TarefasProgressoCard } from './TarefasProgressoCard'
 import { useChecklistResumoDia } from './useChecklistResumoDia'
 
@@ -69,6 +70,8 @@ export function HomePage() {
   useChecklistRealtime()
   const { data: pedidosExclusao } = useSolicitacoes(isAdministrador(profile))
   const aguardando = (pedidosExclusao ?? []).filter((p) => p.status === 'pendente').length
+  const { data: avisosAdmin } = useAvisosAdmin()
+  const avisosNaoLidos = (avisosAdmin ?? []).filter((a) => !a.lido_em).length
   const { data: resumoDia } = useChecklistResumoDia()
 
   // Perfil freelancer tem uma Home própria (só a própria escala + Checklist
@@ -85,6 +88,17 @@ export function HomePage() {
           <span>
             <strong>
               {aguardando} {aguardando === 1 ? 'pedido' : 'pedidos'} de exclusão {aguardando === 1 ? 'aguarda' : 'aguardam'} sua decisão
+            </strong>
+          </span>
+        </Link>
+      )}
+
+      {isAdministrador(profile) && avisosNaoLidos > 0 && (
+        <Link to="/autorizacoes" className="pop-alert-box" style={{ marginBottom: 18, textDecoration: 'none', color: 'inherit' }}>
+          <Icon name="autorizacoes" className="inline-icon" />
+          <span>
+            <strong>
+              {avisosNaoLidos} {avisosNaoLidos === 1 ? 'aviso novo' : 'avisos novos'} (ex.: tarefa desativada por gestor)
             </strong>
           </span>
         </Link>

@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { isFullAdmin, useAuthStore } from '../../store/authStore'
+import { isAdministrador, isFullAdmin, useAuthStore } from '../../store/authStore'
 import { confirmar } from '../../store/confirmStore'
 import { supabase } from '../../lib/supabaseClient'
 import { toggleSemanaDoMes, toggleValue } from './taskFormHelpers'
@@ -68,6 +68,9 @@ export function ManageChecklistModal({ onClose }: { onClose: () => void }) {
   }
 
   async function toggleActive(task: ChecklistTaskRow) {
+    if (task.active && !isAdministrador(profile)) {
+      if (!(await confirmar(`Desativar a tarefa "${task.title}"? Ela deixa de aparecer no Checklist e o Administrador será avisado.`))) return
+    }
     await supabase.from('checklist_tasks').update({ active: !task.active }).eq('id', task.id)
     await refetch()
   }

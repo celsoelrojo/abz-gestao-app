@@ -4,13 +4,18 @@ import { SetorFiltroSelect } from '../../components/SetorFiltroSelect'
 import { CotacaoEditor } from '../estoque/CotacaoEditor'
 import { itemDeCotacao, novaCotacaoVazia, tituloPadrao, type CotacaoEstado } from '../estoque/cotacaoHelpers'
 import { visibleCategorias } from '../estoque/estoqueAccess'
-import { agruparPorCampo, estoqueQuantidadeLabel, nomeComMarca, ordenarPorTitulo, precisaComprar, sugestaoCompra } from '../estoque/estoqueHelpers'
+import { agruparPorCampo, estoqueQuantidadeLabel, nomeComMarca, ordenarPorTitulo } from '../estoque/estoqueHelpers'
+import { useFichasProducao } from '../fichas/useFichasProducao'
+import { calcularNecessidade } from './necessidadeCompra'
 import { useEstoqueItens } from '../estoque/useEstoque'
 import { EnviarCotacaoModal } from './EnviarCotacaoModal'
 import { FILTRO_SEM_FORNECEDOR, itemPassaNoFiltroFornecedor, nomesDosFornecedores, type NecessidadeItem } from './fornecedorHelpers'
 import { useFornecedores } from './useFornecedores'
 import type { EstoqueCategoria } from '../../types/database'
 
+// Produto feito na casa (Remanufaturado com ficha de produção) não entra para
+// compra: entram os ingredientes da ficha, na quantidade que leva o produto ao
+// estoque ideal (ver necessidadeCompra.ts); o produto aparece em "Produzir".
 // 100% derivada do saldo médio configurado — nunca escreve no Estoque Atual,
 // só reflete o saldo até uma entrada real ser registrada em "Dar Entrada no
 // Estoque" (mesmo comportamento do protótipo — não existe "marcar como
@@ -29,18 +34,18 @@ export function ListaComprasTab() {
   const { data: fornecedoresData } = useFornecedores()
   const fornecedores = useMemo(() => fornecedoresData ?? [], [fornecedoresData])
 
-  const sugeridos = useMemo(
-    () =>
-      (itens ?? []).filter(
-        (it) =>
-          setores.includes(it.categoria) &&
-          (filtroSetor === 'Todos' || it.categoria === filtroSetor) &&
-          precisaComprar(it) &&
-          itemPassaNoFiltroFornecedor(it.id, filtroFornecedor, fornecedores),
-      ),
-    [itens, setores, filtroSetor, filtroFornecedor, fornecedores],
+  const { data: fichas } = useFichasProducao()
+  const necessidade = useMemo(() => calcularNecessidade(itens ?? [], fichas ?? []), [itens, fichas])
+  const noSetor = (categoria: EstoqueCategoria) => setores.includes(categoria) && (filtroSetor === 'Todos' || categoria === filtroSetor)
+  const compraPorId = useMemo(() => new Map(necessidade.comprar.map((c) => [c.item.id, c])), [necessidade])
+  const motivoSemFicha = useMemo(() => new Map(necessidade.semFicha.map((s) => [s.item.id, s.motivo])), [necessidade])
+  const quantidadeDe = (id: string) => compraPorId.get(id)?.quantidade ?? null
+
+  const sugeridos = (itens ?? []).filter(
+    (it) => compraPorId.has(it.id) && noSetor(it.categoria) && itemPassaNoFiltroFornecedor(it.id, filtroFornecedor, fornecedores),
   )
-  const grupos = useMemo(() => agruparPorCampo(sugeridos, (it) => it.produto_categoria, 'Sem categoria'), [sugeridos])
+  const aProduzir = necessidade.produzir.filter((p) => noSetor(p.item.categoria))
+  const grupos = agruparPorCampo(sugeridos, (it) => it.produto_categoria, 'Sem categoria')
 
   if (isLoading) return <div className="empty-state">Carregando…</div>
 
@@ -55,7 +60,7 @@ export function ListaComprasTab() {
 
   function cotarSelecionados() {
     const escolhidos = sugeridos.filter((it) => selecionados.has(it.id))
-    setCotacao({ ...novaCotacaoVazia(), titulo: tituloPadrao(), itens: escolhidos.map((it) => itemDeCotacao(it, sugestaoCompra(it))) })
+    setCotacao({ ...novaCotacaoVazia(), titulo: tituloPadrao(), itens: escolhidos.map((it) => itemDeCotacao(it, quantidadeDe(it.id))) })
   }
 
   // Mensagem de cotação: os marcados; sem marcação, tudo o que está na lista.
@@ -63,7 +68,7 @@ export function ListaComprasTab() {
     id: it.id,
     title: nomeComMarca(it),
     unidade: it.unidade,
-    quantidade: sugestaoCompra(it),
+    quantidade: quantidadeDe(it.id),
   }))
 
   const todosMarcados = sugeridos.length > 0 && sugeridos.every((it) => selecionados.has(it.id))
@@ -103,13 +108,34 @@ export function ListaComprasTab() {
           </button>
         </div>
       )}
-      {grupos.length === 0 && <div className="empty-state">Nenhum produto abaixo do estoque médio configurado.</div>}
+      {aProduzir.length > 0 && (
+        <div style={{ marginBottom: 20 }}>
+          <h4 className="section-label">Produzir na casa ({aProduzir.length})</h4>
+          <p className="field-hint">Estes produtos não se compram: os ingredientes de cada ficha já estão somados na lista abaixo.</p>
+          <div className="manage-list">
+            {aProduzir.map((p) => (
+              <div className="manage-row" key={p.item.id}>
+                <div className="manage-row-info">
+                  <strong>{nomeComMarca(p.item)}</strong>
+                  <span>
+                    Atual: {estoqueQuantidadeLabel(Number(p.item.quantidade), p.item.unidade)} · Produzir:{' '}
+                    {estoqueQuantidadeLabel(p.quantidade, p.item.unidade)} ({String(Number((p.quantidade / Number(p.ficha.qtd_lote_padrao)).toFixed(2))).replace('.', ',')}{' '}
+                    receita) · Ficha: {p.ficha.nome}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {grupos.length === 0 && <div className="empty-state">Nada a comprar: nenhum produto abaixo do estoque médio configurado.</div>}
       {grupos.map((grupo) => (
         <div key={grupo.chave} style={{ marginBottom: 20 }}>
           <h4 className="section-label">{grupo.chave}</h4>
           <div className="manage-list">
             {ordenarPorTitulo(grupo.itens).map((item) => {
-              const sugestao = sugestaoCompra(item)
+              const compra = compraPorId.get(item.id)!
+              const semFicha = motivoSemFicha.get(item.id)
               return (
                 <div className="manage-row" key={item.id}>
                   {podeCotar && (
@@ -118,10 +144,21 @@ export function ListaComprasTab() {
                   <div className="manage-row-info">
                     <strong>{nomeComMarca(item)}</strong>
                     <span>
-                      Atual: {estoqueQuantidadeLabel(item.quantidade, item.unidade)} · Médio:{' '}
-                      {estoqueQuantidadeLabel(Number(item.medio), item.unidade)} · Sugestão de compra (80% do máximo):{' '}
-                      {sugestao == null ? 'configure o estoque máximo' : estoqueQuantidadeLabel(sugestao, item.unidade)}
+                      Atual: {estoqueQuantidadeLabel(Number(item.quantidade), item.unidade)}
+                      {item.medio != null ? ` · Médio: ${estoqueQuantidadeLabel(Number(item.medio), item.unidade)}` : ''} · Comprar:{' '}
+                      <strong>{estoqueQuantidadeLabel(compra.quantidade, item.unidade)}</strong>
                     </span>
+                    {compra.origens.length > 0 && (
+                      <span style={{ display: 'block' }}>
+                        Para produzir: {compra.origens.map((o) => `${o.produto} (${estoqueQuantidadeLabel(o.quantidade, item.unidade)})`).join(', ')}
+                        {compra.proprio ? ' + reposição do próprio estoque' : ''}
+                      </span>
+                    )}
+                    {semFicha && (
+                      <span style={{ display: 'block', color: 'var(--danger)' }}>
+                        Feito na casa, mas {semFicha} — por isso aparece para compra. Ligue a ficha em Fichas de Produção.
+                      </span>
+                    )}
                     {fornecedores.length > 0 && (
                       <span style={{ display: 'block' }}>{nomesDosFornecedores(item.id, fornecedores) || 'Sem fornecedor cadastrado'}</span>
                     )}

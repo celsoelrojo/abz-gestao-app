@@ -1,3 +1,4 @@
+import { itemNoSetor } from '../estoque/setoresProduto'
 import { useMemo, useState, type FormEvent } from 'react'
 import { useAuthStore } from '../../store/authStore'
 import { supabase } from '../../lib/supabaseClient'
@@ -75,7 +76,7 @@ export function FichaTecnicaFormModal({
 
   const { data: taxonomias } = useTaxonomias('ficha_tecnica')
   const { data: estoqueItens } = useEstoqueItens()
-  const estoqueItensDoSetor = useMemo(() => (estoqueItens ?? []).filter((it) => it.categoria === setor), [estoqueItens, setor])
+  const estoqueItensDoSetor = useMemo(() => (estoqueItens ?? []).filter((it) => itemNoSetor(it, setor)), [estoqueItens, setor])
   const categoriaOptions = useMemo(() => taxonomiaValores(taxonomias ?? [], setor, 'categoria'), [taxonomias, setor])
   const subcategoriaOptions = useMemo(
     () => taxonomiaValores(taxonomias ?? [], setor, 'subcategoria'),

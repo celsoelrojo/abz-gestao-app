@@ -1,3 +1,4 @@
+import { itemNoSetor } from '../estoque/setoresProduto'
 import { useCallback, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { isAdministrador, isFullAdmin, isManager, useAuthStore } from '../../store/authStore'
@@ -632,7 +633,7 @@ export function ChecklistPage() {
       {pendingProducao && (
         <ProducaoConclusaoModal
           ficha={pendingProducao.ficha}
-          estoqueItens={(estoqueItensTodos ?? []).filter((it) => it.categoria === pendingProducao.ficha.setor)}
+          estoqueItens={(estoqueItensTodos ?? []).filter((it) => itemNoSetor(it, pendingProducao.ficha.setor))}
           onCancel={() => setPendingProducao(null)}
           onConfirm={handleProducaoConfirm}
         />

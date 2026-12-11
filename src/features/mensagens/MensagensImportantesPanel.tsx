@@ -1,3 +1,4 @@
+import { itemVisivelPara } from '../estoque/setoresProduto'
 import { useMemo, useState } from 'react'
 import { isManager, useAuthStore } from '../../store/authStore'
 import { isoDate } from '../../lib/date'
@@ -40,14 +41,14 @@ export function MensagensImportantesPanel() {
 
   const estoqueCriticoText = useMemo(() => {
     if (!canManage || !itens) return null
-    const titulos = itens.filter((it) => setores.includes(it.categoria) && estoqueItemCritico(it)).map((it) => it.title)
+    const titulos = itens.filter((it) => itemVisivelPara(it, setores) && estoqueItemCritico(it)).map((it) => it.title)
     return estoqueCriticoTexto(titulos)
   }, [canManage, itens, setores])
 
   const estoqueValidadeText = useMemo(() => {
     if (!canManage || !itens) return null
     const proximos = itens
-      .filter((it) => setores.includes(it.categoria) && validadeProxima(it, todayIso))
+      .filter((it) => itemVisivelPara(it, setores) && validadeProxima(it, todayIso))
       .map((it) => ({ title: it.title, validade: it.validade! }))
     return estoqueValidadeTexto(proximos, todayIso)
   }, [canManage, itens, setores])

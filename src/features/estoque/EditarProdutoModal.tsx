@@ -1,3 +1,4 @@
+import { SetoresExtrasField } from './SetoresExtrasField'
 import { useMemo, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import {
@@ -22,6 +23,7 @@ import {
   useTaxonomias,
 } from './useEstoque'
 import type {
+  EstoqueCategoria,
   EstoqueCondicaoArmazenamento,
   EstoqueItemRow,
   EstoqueTipoProduto,
@@ -36,6 +38,7 @@ import type {
 export function EditarProdutoModal({ item, onClose, onSaved }: { item: EstoqueItemRow; onClose: () => void; onSaved: () => void }) {
   const queryClient = useQueryClient()
   const setor = item.categoria
+  const [setoresExtras, setSetoresExtras] = useState<EstoqueCategoria[]>(item.setores_extras ?? [])
 
   const [tipoProduto, setTipoProduto] = useState<EstoqueTipoProduto>(item.tipo_produto)
   const [nome, setNome] = useState(item.title)
@@ -141,6 +144,7 @@ export function EditarProdutoModal({ item, onClose, onSaved }: { item: EstoqueIt
         prazoValidade: isRemanufaturado && prazoValidade !== '' ? Number(prazoValidade) : null,
         unidadeValidade: isRemanufaturado && prazoValidade !== '' ? unidadeValidade : null,
         fichaProducaoId: isRemanufaturado && fichaProducaoId ? fichaProducaoId : null,
+        setoresExtras,
       })
       await queryClient.invalidateQueries({ queryKey: ESTOQUE_ITENS_KEY })
       onSaved()
@@ -165,6 +169,8 @@ export function EditarProdutoModal({ item, onClose, onSaved }: { item: EstoqueIt
             <label>Setor</label>
             <input value={setor} disabled />
           </div>
+
+          <SetoresExtrasField dono={setor} value={setoresExtras} onChange={setSetoresExtras} />
 
           <div className="field">
             <label>Tipo de produto *</label>

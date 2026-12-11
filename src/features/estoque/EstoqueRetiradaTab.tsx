@@ -1,3 +1,4 @@
+import { itemNoSetor } from './setoresProduto'
 import { useMemo, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { isFullAdmin, useAuthStore } from '../../store/authStore'
@@ -40,7 +41,7 @@ export function EstoqueRetiradaTab() {
   const { data: itens } = useEstoqueItens()
   const { data: movimentos } = useEstoqueMovimentos()
 
-  const itensDoSetor = useMemo(() => ordenarPorTitulo((itens ?? []).filter((it) => it.categoria === setor)), [itens, setor])
+  const itensDoSetor = useMemo(() => ordenarPorTitulo((itens ?? []).filter((it) => itemNoSetor(it, setor))), [itens, setor])
   // Produtos com o mesmo nome (subcategorias diferentes) se distinguem pelo texto.
   const rotuloDoItem = (it: (typeof itensDoSetor)[number]) => (it.subcategoria ? `${it.title} (${it.subcategoria})` : it.title)
   const item = itensDoSetor.find((it) => rotuloDoItem(it).toLowerCase() === produtoTexto.trim().toLowerCase())

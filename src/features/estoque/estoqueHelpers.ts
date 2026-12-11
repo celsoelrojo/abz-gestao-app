@@ -1,3 +1,4 @@
+import { itemNoSetor } from './setoresProduto'
 import type { EstoqueCategoria, EstoqueItemRow, EstoqueUnidade, TaxonomiaRow } from '../../types/database'
 import {
   ESTOQUE_CATEGORIAS,
@@ -201,8 +202,9 @@ export function filtrarPorCategoria<T extends Pick<EstoqueItemRow, 'produto_cate
 // Agrupa por setor na ordem canônica de ESTOQUE_CATEGORIAS (Bar, Cozinha,
 // Salão, Material de Limpeza, Outros) — não alfabética como agruparPorCampo.
 // Setor sem nenhum item é omitido.
-export function agruparPorSetor<T extends { categoria: EstoqueCategoria }>(items: T[]): EstoqueGrupo<T>[] {
-  return ESTOQUE_CATEGORIAS.map((cat) => ({ chave: cat, itens: items.filter((it) => it.categoria === cat) })).filter(
+// Produto compartilhado aparece em cada um dos seus setores.
+export function agruparPorSetor<T extends { categoria: EstoqueCategoria; setores_extras?: EstoqueCategoria[] | null }>(items: T[]): EstoqueGrupo<T>[] {
+  return ESTOQUE_CATEGORIAS.map((cat) => ({ chave: cat, itens: items.filter((it) => itemNoSetor(it, cat)) })).filter(
     (g) => g.itens.length > 0,
   )
 }

@@ -1,3 +1,5 @@
+import { SetoresExtrasField } from './SetoresExtrasField'
+import { itemVisivelPara } from './setoresProduto'
 import { useMemo, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { isFullAdmin, isManager, useAuthStore } from '../../store/authStore'
@@ -56,6 +58,7 @@ export function EstoqueCadastrarProdutoTab() {
   const [gerenciarTaxonomias, setGerenciarTaxonomias] = useState(false)
 
   const [setor, setSetor] = useState<EstoqueCategoria>((locked as EstoqueCategoria | null) ?? setores[0] ?? 'Bar')
+  const [setoresExtras, setSetoresExtras] = useState<EstoqueCategoria[]>([])
   const [tipoProduto, setTipoProduto] = useState<EstoqueTipoProduto>('Matéria Prima')
   const [nome, setNome] = useState('')
   const [marca, setMarca] = useState('')
@@ -102,6 +105,7 @@ export function EstoqueCadastrarProdutoTab() {
 
   function resetSetorDependente(next: EstoqueCategoria) {
     setSetor(next)
+    setSetoresExtras((atual) => atual.filter((s) => s !== next))
     setCategoria('')
     setSubcategoria('')
     setFichaProducaoId('')
@@ -183,6 +187,7 @@ export function EstoqueCadastrarProdutoTab() {
         prazoValidade: isRemanufaturado && prazoValidade !== '' ? Number(prazoValidade) : null,
         unidadeValidade: isRemanufaturado && prazoValidade !== '' ? unidadeValidade : null,
         fichaProducaoId: isRemanufaturado && fichaProducaoId ? fichaProducaoId : null,
+        setoresExtras,
       })
       await queryClient.invalidateQueries({ queryKey: ESTOQUE_ITENS_KEY })
       setSuccess(`Produto "${nome.trim()}" cadastrado.`)
@@ -288,6 +293,8 @@ export function EstoqueCadastrarProdutoTab() {
             ))}
           </select>
         </div>
+
+        <SetoresExtrasField dono={setor} value={setoresExtras} onChange={setSetoresExtras} />
 
         <div className="field">
           <label>Tipo de produto *</label>
@@ -447,7 +454,7 @@ function ProdutosCadastradosLista({
   const [editando, setEditando] = useState<EstoqueItemRow | null>(null)
   const [excluindoId, setExcluindoId] = useState<string | null>(null)
 
-  const itensVisiveis = useMemo(() => itens.filter((it) => setores.includes(it.categoria)), [itens, setores])
+  const itensVisiveis = useMemo(() => itens.filter((it) => itemVisivelPara(it, setores)), [itens, setores])
   const porSetor = useMemo(() => agruparPorCampo(itensVisiveis, (it) => it.categoria, '—'), [itensVisiveis])
 
   // Pedido do usuário: botão de excluir só pro Administrador, com caixa de

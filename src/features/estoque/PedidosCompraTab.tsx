@@ -1,3 +1,4 @@
+import { itemNoSetor } from './setoresProduto'
 import { useMemo, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { isFullAdmin, useAuthStore } from '../../store/authStore'
@@ -48,7 +49,7 @@ export function PedidosCompraTab() {
 
   const itensPorSetor = useMemo(() => {
     const map = new Map<EstoqueCategoria, EstoqueItemRow[]>()
-    ESTOQUE_CATEGORIAS.forEach((s) => map.set(s, ordenarPorTitulo((itens ?? []).filter((it) => it.categoria === s))))
+    ESTOQUE_CATEGORIAS.forEach((s) => map.set(s, ordenarPorTitulo((itens ?? []).filter((it) => itemNoSetor(it, s)))))
     return map
   }, [itens])
 

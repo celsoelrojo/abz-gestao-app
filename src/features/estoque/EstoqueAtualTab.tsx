@@ -1,3 +1,4 @@
+import { itemNoSetor, itemVisivelPara } from './setoresProduto'
 import { useMemo, useState } from 'react'
 import { isFullAdmin, useAuthStore } from '../../store/authStore'
 import { visibleCategorias } from './estoqueAccess'
@@ -22,8 +23,8 @@ export function EstoqueAtualTab() {
   // Itens no escopo do usuário + setor escolhido (sem o filtro de categoria
   // ainda) — é dessa lista que saem as opções de categoria.
   const escopoSetor = useMemo(() => {
-    const escopo = (itens ?? []).filter((it) => setores.includes(it.categoria))
-    return filtro === 'Todos' ? escopo : escopo.filter((it) => it.categoria === filtro)
+    const escopo = (itens ?? []).filter((it) => itemVisivelPara(it, setores))
+    return filtro === 'Todos' ? escopo : escopo.filter((it) => itemNoSetor(it, filtro))
   }, [itens, setores, filtro])
 
   const categoriaOptions = useMemo(() => categoriasPresentes(escopoSetor), [escopoSetor])

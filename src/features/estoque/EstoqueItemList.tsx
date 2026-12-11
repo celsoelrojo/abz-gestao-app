@@ -1,3 +1,4 @@
+import { rotuloSetores } from './setoresProduto'
 import { useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { formatDateBR, isoDate } from '../../lib/date'
@@ -148,7 +149,7 @@ function EstoqueItemRowView({
           {item.marca ? ` — ${item.marca}` : ''}
         </strong>
         <span style={{ display: 'block' }}>
-          {descricaoSaldoEmbalagem(item) ?? estoqueQuantidadeLabel(item.quantidade, item.unidade)} em estoque · {item.categoria}
+          {descricaoSaldoEmbalagem(item) ?? estoqueQuantidadeLabel(item.quantidade, item.unidade)} em estoque · {rotuloSetores(item)}
           {item.validade ? ` · Validade: ${formatDateBR(item.validade)}` : ''}
         </span>
         {totais.length > 0 && <span style={{ display: 'block' }}>{totais.join(' · ')}</span>}

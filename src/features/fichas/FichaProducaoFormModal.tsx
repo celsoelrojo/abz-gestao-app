@@ -1,3 +1,4 @@
+import { itemNoSetor } from '../estoque/setoresProduto'
 import { useMemo, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../../store/authStore'
@@ -105,7 +106,7 @@ export function FichaProducaoFormModal({
   const [submitting, setSubmitting] = useState<'rascunho' | 'publicada' | null>(null)
 
   const { data: estoqueItens } = useEstoqueItens()
-  const estoqueItensDoSetor = useMemo(() => (estoqueItens ?? []).filter((it) => it.categoria === setor), [estoqueItens, setor])
+  const estoqueItensDoSetor = useMemo(() => (estoqueItens ?? []).filter((it) => itemNoSetor(it, setor)), [estoqueItens, setor])
   const vinculoOptions = useVinculoOptions(vinculoTipo || null, setor, ficha?.id)
 
   const custoTotalReceita = useMemo(() => calcProducaoFichaCustoTotal(ingredientes), [ingredientes])

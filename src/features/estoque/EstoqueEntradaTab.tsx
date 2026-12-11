@@ -1,3 +1,4 @@
+import { itemNoSetor } from './setoresProduto'
 import { useMemo, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { isFullAdmin, useAuthStore } from '../../store/authStore'
@@ -38,7 +39,7 @@ export function EstoqueEntradaTab({ onIrParaCadastro }: { onIrParaCadastro?: () 
   const [submitting, setSubmitting] = useState(false)
 
   const itensDoSetor = useMemo(
-    () => ordenarPorTitulo((itens ?? []).filter((it) => it.categoria === setor)),
+    () => ordenarPorTitulo((itens ?? []).filter((it) => itemNoSetor(it, setor))),
     [itens, setor],
   )
   const produtoSelecionado = useMemo(

@@ -1,3 +1,4 @@
+import { itemNoSetor, itemVisivelPara } from './setoresProduto'
 import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../../store/authStore'
@@ -15,7 +16,7 @@ export function EstoqueLimitesTab() {
 
   const [filtroSetor, setFiltroSetor] = useState<EstoqueCategoria | 'Todos'>('Todos')
   const itensEscopo = useMemo(
-    () => (itens ?? []).filter((it) => setores.includes(it.categoria) && (filtroSetor === 'Todos' || it.categoria === filtroSetor)),
+    () => (itens ?? []).filter((it) => itemVisivelPara(it, setores) && (filtroSetor === 'Todos' || itemNoSetor(it, filtroSetor))),
     [itens, setores, filtroSetor],
   )
   // Pedido do usuário: separar por setor (Bar/Cozinha/Salão/Material de

@@ -478,6 +478,8 @@ export type EstoqueCondicaoArmazenamento = 'Ambiente' | 'Refrigerado' | 'Congela
 export type EstoqueItemRow = {
   id: string
   categoria: EstoqueCategoria
+  // Outros setores que também usam o produto (mesmo saldo), 0064.
+  setores_extras: EstoqueCategoria[]
   title: string
   quantidade: number
   unidade: EstoqueUnidade

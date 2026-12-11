@@ -6,6 +6,7 @@ const item = (id: string, p: Partial<ItemNecessidade> = {}): ItemNecessidade => 
   title: id,
   marca: null,
   categoria: 'Bar',
+  setores_extras: [],
   unidade: 'Quilo',
   quantidade: 0,
   medio: null,

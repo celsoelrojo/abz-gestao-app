@@ -10,7 +10,7 @@ import type { EstoqueItemRow, FichaProducaoRow } from '../../types/database'
 
 export type ItemNecessidade = Pick<
   EstoqueItemRow,
-  'id' | 'title' | 'marca' | 'categoria' | 'unidade' | 'quantidade' | 'medio' | 'max' | 'tipo_produto' | 'ficha_producao_id'
+  'id' | 'title' | 'marca' | 'categoria' | 'setores_extras' | 'unidade' | 'quantidade' | 'medio' | 'max' | 'tipo_produto' | 'ficha_producao_id'
 >
 export type FichaNecessidade = Pick<FichaProducaoRow, 'id' | 'nome' | 'qtd_lote_padrao' | 'unidade_rendimento' | 'ingredientes'>
 

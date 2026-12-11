@@ -1,3 +1,4 @@
+import { itemNoSetor, itemVisivelPara } from '../estoque/setoresProduto'
 import { useMemo, useState } from 'react'
 import { isFullAdmin, useAuthStore } from '../../store/authStore'
 import { SetorFiltroSelect } from '../../components/SetorFiltroSelect'
@@ -36,15 +37,15 @@ export function ListaComprasTab() {
 
   const { data: fichas } = useFichasProducao()
   const necessidade = useMemo(() => calcularNecessidade(itens ?? [], fichas ?? []), [itens, fichas])
-  const noSetor = (categoria: EstoqueCategoria) => setores.includes(categoria) && (filtroSetor === 'Todos' || categoria === filtroSetor)
+  const noSetor = (it: Parameters<typeof itemNoSetor>[0]) => itemVisivelPara(it, setores) && (filtroSetor === 'Todos' || itemNoSetor(it, filtroSetor))
   const compraPorId = useMemo(() => new Map(necessidade.comprar.map((c) => [c.item.id, c])), [necessidade])
   const motivoSemFicha = useMemo(() => new Map(necessidade.semFicha.map((s) => [s.item.id, s.motivo])), [necessidade])
   const quantidadeDe = (id: string) => compraPorId.get(id)?.quantidade ?? null
 
   const sugeridos = (itens ?? []).filter(
-    (it) => compraPorId.has(it.id) && noSetor(it.categoria) && itemPassaNoFiltroFornecedor(it.id, filtroFornecedor, fornecedores),
+    (it) => compraPorId.has(it.id) && noSetor(it) && itemPassaNoFiltroFornecedor(it.id, filtroFornecedor, fornecedores),
   )
-  const aProduzir = necessidade.produzir.filter((p) => noSetor(p.item.categoria))
+  const aProduzir = necessidade.produzir.filter((p) => noSetor(p.item))
   const grupos = agruparPorCampo(sugeridos, (it) => it.produto_categoria, 'Sem categoria')
 
   if (isLoading) return <div className="empty-state">Carregando…</div>

@@ -200,11 +200,13 @@ export async function criarProdutoEstoque(input: {
   prazoValidade: number | null
   unidadeValidade: UnidadeValidade | null
   fichaProducaoId: string | null
+  setoresExtras?: EstoqueCategoria[]
 }): Promise<EstoqueItemRow> {
   const { data, error } = await supabase
     .from('estoque_itens')
     .insert({
       categoria: input.categoria,
+      setores_extras: (input.setoresExtras ?? []).filter((s) => s !== input.categoria),
       title: input.title.trim(),
       quantidade: 0,
       unidade: input.unidade,
@@ -250,11 +252,13 @@ export async function atualizarProdutoEstoque(
     prazoValidade: number | null
     unidadeValidade: UnidadeValidade | null
     fichaProducaoId: string | null
+    setoresExtras: EstoqueCategoria[]
   },
 ): Promise<EstoqueItemRow> {
   const { data, error } = await supabase
     .from('estoque_itens')
     .update({
+      setores_extras: input.setoresExtras,
       title: input.title.trim(),
       unidade: input.unidade,
       produto_categoria: input.produtoCategoria,

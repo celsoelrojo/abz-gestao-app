@@ -16,6 +16,7 @@ import { FichasProducaoPage } from './features/fichas/FichasProducaoPage'
 import { CardapioPage } from './features/cardapio/CardapioPage'
 import { RequisicoesPage } from './features/requisicoes/RequisicoesPage'
 import { FinanceiroPage } from './features/financeiro/FinanceiroPage'
+import { FinanceiroHubPage } from './features/financeiro/FinanceiroHubPage'
 import { CmvPage } from './features/financeiro/CmvPage'
 import { EntradasSaidasPage } from './features/financeiro/EntradasSaidasPage'
 import { MapasPage } from './features/mapas/MapasPage'
@@ -166,6 +167,14 @@ export default function App() {
       />
       <Route
         path="/financeiro"
+        element={
+          <ProtectedRoute>
+            <Shell>{isAdmin ? <FinanceiroHubPage /> : <Navigate to="/" replace />}</Shell>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/financeiro/contas-a-pagar"
         element={
           <ProtectedRoute>
             <Shell>{isAdmin ? <FinanceiroPage /> : <Navigate to="/" replace />}</Shell>

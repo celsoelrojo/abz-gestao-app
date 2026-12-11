@@ -39,6 +39,9 @@ const OVERRIDES: Partial<Record<string, { strokeWidth?: number; scale?: number }
   'cardapio-adicionar': { scale: 2 },
   'cardapio-visualizar': { scale: 2 },
   'fichas-producao-hub': { scale: 2 },
+  'financeiro-contas': { scale: 2 },
+  'financeiro-cmv': { scale: 2 },
+  'financeiro-extrato': { scale: 2 },
   'fichas-producao-calculadora': { scale: 2 },
   'fichas-producao-gerenciar': { scale: 2 },
   mapas: { scale: 1.7 },
@@ -263,6 +266,29 @@ const PATHS: Record<string, ReactNode> = {
     <>
       <path d="M3.5 5.2v6.6c0 .4.2.8.5 1.1l7.6 7.6a1.6 1.6 0 0 0 2.2 0l5.9-5.9a1.6 1.6 0 0 0 0-2.2L12.1 4.2a1.6 1.6 0 0 0-1.1-.5H5A1.5 1.5 0 0 0 3.5 5.2Z" />
       <circle cx="8" cy="8.5" r="1.3" />
+    </>
+  ),
+  // Tiles do hub do Financeiro (cópias dedicadas, dobradas como as do Estoque).
+  'financeiro-contas': (
+    <>
+      <path d="M6 3.5h12a1 1 0 0 1 1 1V20l-2.2-1.4-2.4 1.4-2.4-1.4-2.4 1.4-2.4-1.4L5 20V4.5a1 1 0 0 1 1-1Z" />
+      <path d="M8.5 8.5h7M8.5 12h7" />
+    </>
+  ),
+  'financeiro-cmv': (
+    <>
+      <path d="M4 20h16" />
+      <path d="M7 20v-5M12 20v-8M17 20v-11" />
+      <path d="M5.5 10 10 6l3 2.5L19 4" />
+      <path d="M15.5 4H19v3.5" />
+    </>
+  ),
+  'financeiro-extrato': (
+    <>
+      <path d="M8 20V5" />
+      <path d="M4.5 8.5 8 5l3.5 3.5" />
+      <path d="M16 4v15" />
+      <path d="M12.5 15.5 16 19l3.5-3.5" />
     </>
   ),
   'financeiro-abertas': (

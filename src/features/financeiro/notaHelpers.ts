@@ -3,8 +3,23 @@ import type { EstoqueUnidade, NotaMapeamentoRow } from '../../types/database'
 // O que a leitura (função ler-nota) devolve. Texto vazio / 0 = "não consta na
 // nota". Sempre passa por `sanearNota` antes de chegar na tela — a saída de um
 // modelo nunca é confiada como está.
+// Nem todo fornecedor emite nota fiscal: orçamento, pedido e recibo também são lidos.
+export const TIPOS_DOCUMENTO = {
+  nota_fiscal: 'Nota fiscal',
+  orcamento: 'Orçamento',
+  pedido: 'Pedido sem valor fiscal',
+  recibo: 'Recibo',
+} as const
+export type TipoDocumento = keyof typeof TIPOS_DOCUMENTO
+
+export function descricaoDoDocumento(tipo: TipoDocumento, numero: string, fornecedor: string): string {
+  const rotulo = tipo === 'nota_fiscal' ? (numero ? 'NF' : 'Nota fiscal') : TIPOS_DOCUMENTO[tipo]
+  return `${rotulo}${numero ? ` ${numero}` : ''}${fornecedor ? ` – ${fornecedor}` : ''}`
+}
+
 export interface NotaLida {
   legivel: boolean
+  tipo_documento: TipoDocumento
   fornecedor: string
   cnpj: string
   numero_nota: string
@@ -36,6 +51,7 @@ const digitos = (v: unknown): string => texto(v).replace(/\D/g, '')
 
 export function sanearNota(raw: unknown): NotaLida {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  const tipo = texto(r.tipo_documento)
   const cnpj = digitos(r.cnpj)
   const chave = digitos(r.chave_acesso)
   const data = texto(r.data_emissao)
@@ -52,6 +68,7 @@ export function sanearNota(raw: unknown): NotaLida {
     }))
     .filter((i) => i.descricao)
   return {
+    tipo_documento: Object.hasOwn(TIPOS_DOCUMENTO, tipo) ? (tipo as TipoDocumento) : 'nota_fiscal',
     legivel: r.legivel === true,
     fornecedor: texto(r.fornecedor),
     cnpj: cnpj.length === 14 ? cnpj : '',

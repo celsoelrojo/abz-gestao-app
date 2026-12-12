@@ -10,6 +10,7 @@ import { formatBRL, parseValorBR } from './contaHelpers'
 import {
   candidatosProduto,
   chaveFornecedor,
+  descricaoDoDocumento,
   divergenciaTotal,
   fatorDeConversao,
   fatorPorUnidades,
@@ -18,9 +19,11 @@ import {
   quantidadeNoEstoque,
   somaItens,
   sugerirProduto,
+  TIPOS_DOCUMENTO,
   unidadeDaNota,
   type NotaLida,
   type SugestaoProduto,
+  type TipoDocumento,
 } from './notaHelpers'
 import {
   NOTA_MAPEAMENTOS_KEY,
@@ -87,6 +90,7 @@ export function LerNotaModal({
 
   // Dados da nota, editáveis na conferência.
   const [leitura, setLeitura] = useState<NotaLida | null>(null)
+  const [tipoDocumento, setTipoDocumento] = useState<TipoDocumento>('nota_fiscal')
   const [descricao, setDescricao] = useState('')
   const [fornecedor, setFornecedor] = useState('')
   const [cnpj, setCnpj] = useState('')
@@ -140,7 +144,7 @@ export function LerNotaModal({
 
   function carregarNota(nota: NotaLida, fotoReduzida: Blob | null) {
     if (!nota.legivel) {
-      setErro(nota.observacoes || 'Não consegui ler uma nota fiscal nesta foto. Tente de novo, com a nota reta e bem iluminada.')
+      setErro(nota.observacoes || 'Não consegui ler uma nota, orçamento ou recibo nesta foto. Tente de novo, com o papel reto e bem iluminado.')
       setEtapa('foto')
       return
     }
@@ -168,13 +172,16 @@ export function LerNotaModal({
     const primeiro = novasLinhas.map((l) => (l.produtoId ? porId.get(l.produtoId) : undefined)).find(Boolean)
     setLeitura(nota)
     setFoto(fotoReduzida)
-    setDescricao(`${nota.numero_nota ? `NF ${nota.numero_nota}` : 'Nota fiscal'}${nota.fornecedor ? ` – ${nota.fornecedor}` : ''}`)
+    setTipoDocumento(nota.tipo_documento)
+    setDescricao(descricaoDoDocumento(nota.tipo_documento, nota.numero_nota, nota.fornecedor))
     setFornecedor(nota.fornecedor)
     setCnpj(nota.cnpj)
     setNumeroNota(nota.numero_nota)
     setChave(nota.chave_acesso)
     setVencimento(nota.vencimento || emissao)
-    setValorTexto(nota.valor_total ? nota.valor_total.toFixed(2).replace('.', ',') : '')
+    // Orçamento ou nota de balcão às vezes não traz o total escrito: vale a soma dos itens.
+    const total = nota.valor_total || somaItens(nota.itens)
+    setValorTexto(total ? total.toFixed(2).replace('.', ',') : '')
     setCategoria(primeiro ? (CATEGORIA_POR_SETOR[primeiro.categoria] ?? 'Mercadoria – Outros insumos') : 'Outros')
     const formaConhecida = formaPagamentoConhecida(nota.forma_pagamento)
     // Cupom pago no balcão já está pago; nota a prazo (duplicata no XML ou boleto) fica a pagar.
@@ -226,6 +233,25 @@ export function LerNotaModal({
       ? contas.find((c) => c.fornecedor_cnpj === cnpj && c.numero_nota === numeroNota)
       : undefined
 
+  // Sem número e sem CNPJ (comum em nota sem valor fiscal): compara fornecedor, valor e data.
+  const parecida =
+    !duplicadaPorChave && !duplicadaPorNumero && fornecedor.trim() && valor != null
+      ? contas.find(
+          (c) =>
+            normalizarTexto(c.fornecedor ?? '') === normalizarTexto(fornecedor) &&
+            c.valor === valor &&
+            c.data_compra === leitura?.data_emissao,
+        )
+      : undefined
+
+  function mudarTipo(tipo: TipoDocumento) {
+    // Só troca a descrição se a pessoa não tiver editado a sugerida.
+    if (descricao === descricaoDoDocumento(tipoDocumento, numeroNota, fornecedor)) {
+      setDescricao(descricaoDoDocumento(tipo, numeroNota, fornecedor))
+    }
+    setTipoDocumento(tipo)
+  }
+
   async function salvar() {
     if (!profile) return
     const msg = notaFormError({
@@ -238,6 +264,7 @@ export function LerNotaModal({
     if (msg || valor == null) return setErro(msg)
     if (duplicadaPorChave) return setErro('Esta nota já foi lançada (mesma chave de acesso).')
     if (duplicadaPorNumero && !(await confirmar(`Já existe uma conta com a nota nº ${numeroNota} deste fornecedor. Lançar mesmo assim?`))) return
+    if (parecida && !(await confirmar(`Já existe uma conta deste fornecedor com o mesmo valor e a mesma data ("${parecida.descricao}"). Lançar mesmo assim?`))) return
 
     const resolvidas = linhas.map((l) => ({ l, prod: l.produtoId ? porId.get(l.produtoId) : undefined }))
     const comEntrada = resolvidas.filter(({ l, prod }) => prod && l.darEntrada)
@@ -316,7 +343,7 @@ export function LerNotaModal({
     <div className="modal-overlay">
       <div className="modal modal-wide">
         <div className="modal-header">
-          <h3>Ler nota fiscal</h3>
+          <h3>Ler nota</h3>
           <button className="modal-close" onClick={onClose}>
             ✕
           </button>
@@ -325,8 +352,8 @@ export function LerNotaModal({
         {etapa !== 'revisar' && (
           <div className="modal-body">
             <p className="page-subtitle" style={{ marginBottom: 12 }}>
-              Tire uma foto da nota ou do cupom fiscal (reta, bem iluminada, com todos os itens) ou escolha uma imagem da
-              galeria. Você confere tudo antes de salvar.
+              Tire uma foto da nota fiscal, cupom, orçamento, pedido ou recibo (reta, bem iluminada, com todos os itens) ou
+              escolha uma imagem da galeria. Vale também documento sem valor fiscal. Você confere tudo antes de salvar.
             </p>
             <div className="field">
               <input
@@ -387,6 +414,19 @@ export function LerNotaModal({
 
             <h4 className="section-label">Conta a pagar</h4>
             <div className="field">
+              <label>Tipo de documento</label>
+              <select value={tipoDocumento} onChange={(e) => mudarTipo(e.target.value as TipoDocumento)}>
+                {Object.entries(TIPOS_DOCUMENTO).map(([valorTipo, rotulo]) => (
+                  <option key={valorTipo} value={valorTipo}>
+                    {rotulo}
+                  </option>
+                ))}
+              </select>
+              {tipoDocumento === 'orcamento' && (
+                <span className="field-hint">Orçamento não confirma a compra: confira se os itens chegaram e se os preços são os cobrados.</span>
+              )}
+            </div>
+            <div className="field">
               <label>Descrição *</label>
               <input value={descricao} onChange={(e) => setDescricao(e.target.value)} />
             </div>
@@ -396,7 +436,7 @@ export function LerNotaModal({
                 <input value={fornecedor} onChange={(e) => setFornecedor(e.target.value)} />
               </div>
               <div className="field">
-                <label>Nº da nota</label>
+                <label>Nº do documento</label>
                 <input value={numeroNota} onChange={(e) => setNumeroNota(e.target.value)} />
               </div>
             </div>

@@ -9,6 +9,9 @@ export const NOTA_MAPEAMENTOS_KEY = ['nota_mapeamentos']
 // Nota fiscal tem letra miúda: mais resolução que a foto de requisição.
 const LADO_MAX_NOTA = 2000
 
+// PDF vai inteiro; acima disto a função recusa.
+const PDF_MAX_BYTES = 10 * 1024 * 1024
+
 export interface NotaLidaComFoto {
   nota: NotaLida
   foto: Blob
@@ -17,16 +20,28 @@ export interface NotaLidaComFoto {
 // A foto vai reduzida para a função `ler-nota` (que chama a IA no servidor, com
 // a chave guardada lá). A resposta é sempre "saneada" antes de ir pra tela.
 export async function lerNotaFiscal(file: File): Promise<NotaLidaComFoto> {
-  const foto = await reduzirImagem(file, LADO_MAX_NOTA, 0.85)
+  const pdf = ehPdf(file)
+  if (pdf && file.size > PDF_MAX_BYTES) {
+    throw new Error('O PDF tem mais de 10 MB. Envie um arquivo menor ou fotografe as páginas.')
+  }
+  const foto = pdf
+    ? file
+    : await reduzirImagem(file, LADO_MAX_NOTA, 0.85).catch(() => {
+        throw new Error('Não consegui abrir esta imagem (formato não aceito, como HEIC, ou arquivo corrompido). Envie JPG, PNG ou PDF.')
+      })
   const imagem_base64 = await blobParaBase64(foto)
   const { data, error } = await supabase.functions.invoke('ler-nota', {
-    body: { imagem_base64, media_type: 'image/jpeg' },
+    body: { imagem_base64, media_type: pdf ? 'application/pdf' : 'image/jpeg' },
   })
   if (error) {
     // FunctionsHttpError guarda a Response; a mensagem útil vem no corpo.
     const resposta = (error as { context?: Response }).context
     const corpo = resposta ? await resposta.json().catch(() => null) : null
-    throw new Error(corpo?.error ?? 'Não foi possível ler a nota. Tente novamente.')
+    if (corpo?.error) throw new Error(corpo.error)
+    if (!resposta?.status) {
+      throw new Error('Não consegui falar com o servidor de leitura. Verifique a internet e tente de novo.')
+    }
+    throw new Error(`A leitura falhou no servidor (código ${resposta.status}). O arquivo pode ser grande demais ou demorou demais: tente uma foto ou um PDF menor.`)
   }
   return { nota: sanearNota(data?.nota), foto }
 }
@@ -43,10 +58,32 @@ export function useNotaMapeamentos() {
 }
 
 export async function uploadNotaFoto(userId: string, foto: Blob): Promise<string> {
-  const path = `${userId}/${Date.now()}.jpg`
-  const { error } = await supabase.storage.from('notas-fiscais').upload(path, foto, { contentType: 'image/jpeg' })
+  const pdf = foto.type === 'application/pdf'
+  const path = `${userId}/${Date.now()}.${pdf ? 'pdf' : 'jpg'}`
+  const { error } = await supabase.storage
+    .from('notas-fiscais')
+    .upload(path, foto, { contentType: pdf ? 'application/pdf' : 'image/jpeg' })
   if (error) throw error
   return path
+}
+
+export function ehPdf(file: { type: string; name?: string }): boolean {
+  return file.type === 'application/pdf' || !!file.name?.toLowerCase().endsWith('.pdf')
+}
+
+export async function criarProdutosOutros(itens: Record<string, unknown>[]): Promise<void> {
+  const { error } = await supabase.rpc('criar_produtos_outros', { p_itens: itens })
+  if (error) throw error
+}
+
+export async function vincularProdutoOutros(outrosId: string, destinoId: string, quantidade: number, fator: number): Promise<void> {
+  const { error } = await supabase.rpc('vincular_produto_outros', {
+    p_outros_id: outrosId,
+    p_destino_id: destinoId,
+    p_quantidade: quantidade,
+    p_fator: fator,
+  })
+  if (error) throw error
 }
 
 export async function removerNotaFoto(path: string): Promise<void> {
@@ -85,7 +122,11 @@ export interface LancamentoNota {
 }
 
 export interface LancamentoItem {
-  estoqueItemId: string
+  // null = sem vínculo: o banco cria o produto em "Outros" com novoTitulo/novaUnidade.
+  estoqueItemId: string | null
+  novoTitulo?: string
+  novaUnidade?: string
+  indice: number
   quantidade: number
   darEntrada: boolean
   descricaoNorm: string
@@ -124,6 +165,9 @@ export async function lancarNota(l: LancamentoNota, itens: LancamentoItem[], for
       descricao_norm: i.descricaoNorm,
       valor_total: i.valorTotal,
       fator: i.fator,
+      novo_titulo: i.novoTitulo ?? '',
+      nova_unidade: i.novaUnidade ?? '',
+      indice: i.indice,
     })),
     p_fornecedor_chave: fornecedorChave,
   })

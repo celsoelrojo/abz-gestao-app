@@ -21,11 +21,14 @@ import {
   sugerirProduto,
   TIPOS_DOCUMENTO,
   unidadeDaNota,
+  unidadeDoProdutoNovo,
   type NotaLida,
   type SugestaoProduto,
   type TipoDocumento,
 } from './notaHelpers'
+import { explicarErro } from './explicarErro'
 import {
+  ehPdf,
   NOTA_MAPEAMENTOS_KEY,
   lancarNota,
   lerNotaFiscal,
@@ -127,7 +130,7 @@ export function LerNotaModal({
       const { nota, foto: fotoReduzida } = await lerNotaFiscal(arquivo)
       carregarNota(nota, fotoReduzida)
     } catch (err) {
-      setErro(err instanceof Error ? err.message : 'Não foi possível ler a nota.')
+      setErro(explicarErro(err, 'Não consegui ler a nota'))
       setEtapa('foto')
     }
   }
@@ -138,7 +141,7 @@ export function LerNotaModal({
     try {
       carregarNota(lerXmlNfe(await file.text()), null)
     } catch (err) {
-      setErro(err instanceof Error ? err.message : 'Não foi possível ler o XML.')
+      setErro(explicarErro(err, 'Não consegui ler o XML'))
     }
   }
 
@@ -156,7 +159,8 @@ export function LerNotaModal({
       const sug = sugerirProduto(i.descricao, fornecedorChave, produtos, mapeamentos ?? [])
       const prod = sug ? (estoque ?? []).find((e) => e.id === sug.estoqueItemId) : undefined
       // Conversão: a que já foi aprendida; senão, a deduzida das unidades; senão, 1.
-      const fator = (sug?.origem === 'aprendido' ? sug.fator : prod ? fatorPorUnidades(i.unidade, prod) : null) ?? 1
+      const porUnidade = prod ? fatorPorUnidades(i.unidade, prod) : null
+      const fator = (sug?.mesmoFornecedor ? sug.fator : sug?.origem === 'aprendido' ? (porUnidade ?? sug.fator) : porUnidade) ?? 1
       return {
         ...i,
         produtoId: prod?.id ?? null,
@@ -271,12 +275,20 @@ export function LerNotaModal({
     for (const { l } of comEntrada) {
       if (!(paraNumero(l.qtdEntrada) > 0)) return setErro(`Informe a quantidade de entrada de "${l.descricao}".`)
     }
+    const quebrada = comEntrada.find(({ l, prod }) => prod!.unidade === 'Unidade' && !Number.isInteger(paraNumero(l.qtdEntrada)))
+    if (quebrada) {
+      return setErro(`"${quebrada.prod!.title}" é contado em unidades: a quantidade de entrada de "${quebrada.l.descricao}" precisa ser um número inteiro.`)
+    }
+    const semVinculo = resolvidas.filter(({ prod }) => !prod).length
     const sugeridos = comEntrada.filter(({ l }) => l.origem === 'sugerido').length
     const resumoEstoque = comEntrada.length
       ? `\nDar entrada no estoque de ${comEntrada.length} ${comEntrada.length === 1 ? 'produto' : 'produtos'}.` +
         (sugeridos ? `\n${sugeridos} ${sugeridos === 1 ? 'vínculo foi só sugerido' : 'vínculos foram só sugeridos'} pelo nome: confirme que estão certos.` : '')
       : '\nNenhuma entrada de estoque será feita.'
-    if (!(await confirmar(`Lançar a nota de ${formatBRL(valor)}${jaPaga ? ' (já paga)' : ''}?${resumoEstoque}`))) return
+    const resumoOutros = semVinculo
+      ? `\n${semVinculo} ${semVinculo === 1 ? 'item sem vínculo vira produto' : 'itens sem vínculo viram produtos'} em "Outros" no estoque, para vincular depois.`
+      : ''
+    if (!(await confirmar(`Lançar a nota de ${formatBRL(valor)}${jaPaga ? ' (já paga)' : ''}?${resumoEstoque}${resumoOutros}`))) return
 
     setErro(null)
     setSalvando(true)
@@ -308,17 +320,19 @@ export function LerNotaModal({
           pagoEm: jaPaga ? pagoEm : null,
           formaPagamento: jaPaga ? forma || null : null,
         },
-        resolvidas
-          .filter(({ prod }) => prod)
-          .map(({ l, prod }) => ({
-            estoqueItemId: prod!.id,
-            quantidade: paraNumero(l.qtdEntrada),
-            darEntrada: l.darEntrada,
-            descricaoNorm: normalizarTexto(l.descricao),
-            valorTotal: l.valor_total,
-            // O que a pessoa conferiu vira a conversão lembrada pra próxima nota.
-            fator: (l.darEntrada && fatorDeConversao(l.quantidade, paraNumero(l.qtdEntrada))) || l.fator,
-          })),
+        resolvidas.map(({ l, prod }, indice) => ({
+          indice,
+          estoqueItemId: prod?.id ?? null,
+          // Sem vínculo: vira produto em "Outros", com a quantidade da nota.
+          novoTitulo: prod ? undefined : l.descricao,
+          novaUnidade: prod ? undefined : unidadeDoProdutoNovo(l.unidade, l.quantidade),
+          quantidade: prod ? paraNumero(l.qtdEntrada) : l.quantidade,
+          darEntrada: prod ? l.darEntrada : l.quantidade > 0,
+          descricaoNorm: normalizarTexto(l.descricao),
+          valorTotal: l.valor_total,
+          // O que a pessoa conferiu vira a conversão lembrada pra próxima nota.
+          fator: prod ? (l.darEntrada && fatorDeConversao(l.quantidade, paraNumero(l.qtdEntrada))) || l.fator : 1,
+        })),
         chaveFornecedor(cnpj, fornecedor),
       )
       await Promise.all([
@@ -330,7 +344,7 @@ export function LerNotaModal({
     } catch (err) {
       // A conta não foi criada: a foto enviada não deve ficar solta no bucket.
       if (fotoPath) await removerNotaFoto(fotoPath)
-      setErro(err instanceof Error ? err.message : 'Erro ao lançar a nota.')
+      setErro(explicarErro(err, 'A nota não foi lançada (nada foi salvo)'))
     } finally {
       setSalvando(false)
     }
@@ -352,14 +366,13 @@ export function LerNotaModal({
         {etapa !== 'revisar' && (
           <div className="modal-body">
             <p className="page-subtitle" style={{ marginBottom: 12 }}>
-              Tire uma foto da nota fiscal, cupom, orçamento, pedido ou recibo (reta, bem iluminada, com todos os itens) ou
+              Envie um PDF ou tire uma foto da nota fiscal, cupom, orçamento, pedido ou recibo (reta, bem iluminada, com todos os itens) ou
               escolha uma imagem da galeria. Vale também documento sem valor fiscal. Você confere tudo antes de salvar.
             </p>
             <div className="field">
               <input
                 type="file"
-                accept="image/*"
-                capture="environment"
+                accept="image/*,application/pdf,.pdf"
                 disabled={etapa === 'lendo'}
                 onChange={(e) => {
                   setArquivo(e.target.files?.[0] ?? null)
@@ -381,7 +394,8 @@ export function LerNotaModal({
               />
               <span className="field-hint">Leitura exata, sem IA e sem custo; traz todos os itens e valores.</span>
             </div>
-            {previaUrl && (
+            {arquivo && ehPdf(arquivo) && <p className="field-hint">PDF selecionado: {arquivo.name}</p>}
+            {previaUrl && arquivo && !ehPdf(arquivo) && (
               <img
                 src={previaUrl}
                 alt="Prévia da nota"
@@ -536,7 +550,7 @@ export function LerNotaModal({
                           {l.origem === 'aprendido' && <span className="badge-status badge-status-ativa">Vinculado</span>}
                         </>
                       ) : (
-                        <span className="badge-status badge-status-bloqueada">Sem vínculo</span>
+                        <span className="badge-status badge-status-bloqueada">Sem vínculo (vira produto em Outros)</span>
                       )}
                       <button type="button" className="btn btn-ghost" onClick={() => setEscolhendo(i)}>
                         {prod ? 'Trocar produto' : 'Vincular produto'}
@@ -604,7 +618,7 @@ export function LerNotaModal({
             {erro && <p className="login-error">{erro}</p>}
             <div className="modal-footer">
               <button type="button" className="btn btn-ghost" onClick={() => setEtapa('foto')} disabled={salvando}>
-                Trocar foto
+                Trocar arquivo
               </button>
               <button type="button" className="btn btn-primary" onClick={salvar} disabled={salvando || !!duplicadaPorChave}>
                 {salvando ? 'Lançando...' : 'Lançar nota'}

@@ -1,5 +1,5 @@
 // Edge Function: ler-nota
-// Recebe a foto de uma nota fiscal, cupom, orçamento, pedido ou recibo (com ou
+// Recebe a foto ou o PDF de uma nota fiscal, cupom, orçamento, pedido ou recibo (com ou
 // sem valor fiscal) e devolve os dados lidos
 // (fornecedor, número, data, total e itens) como JSON, usando a API do Claude
 // com visão. Quem salva é o app, depois que o Administrador conferir — esta
@@ -36,6 +36,7 @@ const MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 // ~5 MB de imagem em base64. O app já reduz a foto antes de mandar; isto é só
 // um teto de segurança.
 const MAX_BASE64 = 7_000_000
+const MAX_BASE64_PDF = 14_000_000 // ~10 MB
 
 // Strings vazias e 0 significam "não consta na nota" (o schema não usa null pra
 // manter a saída estruturada simples e previsível).
@@ -114,7 +115,7 @@ type Leitura = { ok: true; nota: Nota } | { ok: false; status: number; error: st
 async function lerCom(
   client: Anthropic,
   modelo: string,
-  mediaType: 'image/jpeg' | 'image/png' | 'image/webp',
+  mediaType: 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf',
   data: string,
 ): Promise<Leitura> {
   const response = await client.messages.create({
@@ -127,16 +128,18 @@ async function lerCom(
       {
         role: 'user',
         content: [
-          { type: 'image', source: { type: 'base64', media_type: mediaType, data } },
+          mediaType === 'application/pdf'
+            ? { type: 'document', source: { type: 'base64', media_type: mediaType, data } }
+            : { type: 'image', source: { type: 'base64', media_type: mediaType, data } },
           { type: 'text', text: 'Leia este documento de compra e devolva os dados no formato pedido.' },
         ],
       },
     ],
   })
 
-  if (response.stop_reason === 'refusal') return { ok: false, status: 422, error: 'Não foi possível ler esta imagem.' }
+  if (response.stop_reason === 'refusal') return { ok: false, status: 422, error: 'A leitura automática recusou este arquivo. Lance a conta em "Nova Conta".' }
   if (response.stop_reason === 'max_tokens') {
-    return { ok: false, status: 422, error: 'A nota tem itens demais para ler de uma vez. Fotografe em partes.' }
+    return { ok: false, status: 422, error: 'A nota tem itens demais para ler de uma vez. Envie em partes.' }
   }
   const texto = response.content.find((b) => b.type === 'text')
   if (!texto || texto.type !== 'text') return { ok: false, status: 502, error: 'A leitura não devolveu resultado.' }
@@ -167,15 +170,15 @@ Deno.serve(async (req) => {
   }
 
   const body = (await req.json().catch(() => null)) as { imagem_base64?: string; media_type?: string } | null
-  if (!body?.imagem_base64 || !body.media_type || !MEDIA_TYPES.includes(body.media_type)) {
-    return json({ error: 'Envie a foto da nota em JPEG, PNG ou WebP.' }, 400)
+  if (!body?.imagem_base64 || !body.media_type || ![...MEDIA_TYPES, 'application/pdf'].includes(body.media_type)) {
+    return json({ error: 'Envie a nota em PDF, JPEG, PNG ou WebP.' }, 400)
   }
-  if (body.imagem_base64.length > MAX_BASE64) {
-    return json({ error: 'A foto é grande demais. Tire outra ou reduza a resolução.' }, 413)
+  if (body.imagem_base64.length > (body.media_type === 'application/pdf' ? MAX_BASE64_PDF : MAX_BASE64)) {
+    return json({ error: 'O arquivo é grande demais. Envie um menor ou reduza a resolução.' }, 413)
   }
 
   const client = new Anthropic({ apiKey })
-  const mediaType = body.media_type as 'image/jpeg' | 'image/png' | 'image/webp'
+  const mediaType = body.media_type as 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf'
   try {
     const leitura = await lerCom(client, MODELO, mediaType, body.imagem_base64)
     return leitura.ok ? json({ nota: leitura.nota, modelo: MODELO }) : json({ error: leitura.error }, leitura.status)
@@ -186,9 +189,16 @@ Deno.serve(async (req) => {
     if (err instanceof Anthropic.AuthenticationError) {
       return json({ error: 'A chave da API configurada no servidor é inválida.' }, 502)
     }
+    if (err instanceof Anthropic.BadRequestError) {
+      console.error('ler-nota: pedido recusado', err.message)
+      return json(
+        { error: `O serviço de leitura não aceitou o arquivo (PDF com senha, corrompido ou com páginas demais?). Detalhe: ${err.message}` },
+        422,
+      )
+    }
     if (err instanceof Anthropic.APIError) {
       console.error('ler-nota: erro da API', err.status, err.message)
-      return json({ error: 'O serviço de leitura falhou. Tente novamente em instantes.' }, 502)
+      return json({ error: `O serviço de leitura falhou (código ${err.status ?? 'sem resposta'}). Tente novamente em instantes.` }, 502)
     }
     console.error('ler-nota: erro inesperado', err)
     return json({ error: 'Erro ao ler a nota.' }, 500)

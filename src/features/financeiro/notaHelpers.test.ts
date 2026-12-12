@@ -90,12 +90,12 @@ describe('sugerirProduto', () => {
   })
   it('o aprendizado do fornecedor vence a semelhança e traz o fator de conversão', () => {
     const map = [{ fornecedor_chave: 'f1', descricao_norm: normalizarTexto('HNK 600'), estoque_item_id: 'p1', fator: 12 }]
-    expect(sugerirProduto('HNK 600', 'f1', produtos, map)).toEqual({ estoqueItemId: 'p1', origem: 'aprendido', fator: 12 })
+    expect(sugerirProduto('HNK 600', 'f1', produtos, map)).toEqual({ estoqueItemId: 'p1', origem: 'aprendido', fator: 12, mesmoFornecedor: true })
   })
-  it('aprendizado de outro fornecedor ou de produto apagado não vale', () => {
+  it('vale o mesmo nome aprendido com outro fornecedor, mas não de produto apagado', () => {
     const outro = [{ fornecedor_chave: 'f2', descricao_norm: normalizarTexto('HNK 600'), estoque_item_id: 'p1', fator: 1 }]
     const apagado = [{ fornecedor_chave: 'f1', descricao_norm: normalizarTexto('HNK 600'), estoque_item_id: 'sumiu', fator: 1 }]
-    expect(sugerirProduto('HNK 600', 'f1', produtos, outro)).toBeNull()
+    expect(sugerirProduto('HNK 600', 'f1', produtos, outro)).toMatchObject({ estoqueItemId: 'p1', mesmoFornecedor: false })
     expect(sugerirProduto('HNK 600', 'f1', produtos, apagado)).toBeNull()
   })
   it('sem nada parecido devolve null', () => {

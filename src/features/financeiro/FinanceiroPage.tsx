@@ -24,6 +24,9 @@ import { FinanceiroAbas } from './FinanceiroAbas'
 import { ContaFormModal } from './ContaFormModal'
 import { PagarModal } from './PagarModal'
 import { LerNotaModal } from './LerNotaModal'
+import { ItensOutrosModal } from './ItensOutrosModal'
+import { itensSemVinculo } from './itensOutros'
+import { useEstoqueItens } from '../estoque/useEstoque'
 import { NotaDetalheModal } from './NotaDetalheModal'
 import type { ContaPagarRow } from '../../types/database'
 
@@ -33,6 +36,8 @@ export function FinanceiroPage() {
   const queryClient = useQueryClient()
   const { data: contas, isLoading } = useContasPagar()
   useContasPagarRealtime()
+  const { data: estoque } = useEstoqueItens()
+  const [verOutros, setVerOutros] = useState(false)
 
   const hoje = isoDate(new Date())
   const [aba, setAba] = useState<'abertas' | 'pagas'>('abertas')
@@ -96,6 +101,11 @@ export function FinanceiroPage() {
     }
   }
 
+  // Sem o estoque carregado, todo item pareceria sem vínculo.
+  const qtdOutros = estoque
+    ? estoque.filter((e) => e.categoria === 'Outros').length + itensSemVinculo(contas ?? [], new Set(estoque.map((e) => e.id))).length
+    : 0
+
   if (isLoading) return <div className="empty-state">Carregando…</div>
 
   const hasFiltros = !!(busca.trim() || filtroMes || filtroCategoria !== 'Todas')
@@ -134,6 +144,10 @@ export function FinanceiroPage() {
         <button type="button" className="quick-btn" onClick={() => setLendoNota(true)}>
           <Icon name="financeiro-nota" className="quick-icon" />
           <span className="quick-label">Ler Nota</span>
+        </button>
+        <button type="button" className="quick-btn" onClick={() => setVerOutros(true)} disabled={!estoque}>
+          <Icon name="financeiro-custos" className="quick-icon" />
+          <span className="quick-label">Outros ({qtdOutros})</span>
         </button>
         <button
           type="button"
@@ -258,6 +272,10 @@ export function FinanceiroPage() {
             await recarregar()
           }}
         />
+      )}
+
+      {verOutros && estoque && (
+        <ItensOutrosModal contas={contas ?? []} estoque={estoque} onClose={() => setVerOutros(false)} onVinculado={recarregar} />
       )}
 
       {verNota && <NotaDetalheModal conta={verNota} onClose={() => setVerNota(null)} />}

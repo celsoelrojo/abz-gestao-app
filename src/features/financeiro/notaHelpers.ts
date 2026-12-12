@@ -200,6 +200,8 @@ export interface SugestaoProduto {
   origem: 'aprendido' | 'sugerido'
   // Unidades do estoque por 1 unidade da nota (só o vínculo aprendido sabe; senão 1).
   fator: number
+  // false = o vínculo veio da nota de outro fornecedor (embalagem pode mudar).
+  mesmoFornecedor?: boolean
 }
 
 const LIMIAR_SUGESTAO = 0.7
@@ -214,12 +216,27 @@ export function sugerirProduto(
   const aprendido = mapeamentos.find(
     (m) => m.fornecedor_chave === fornecedorChave && m.descricao_norm === norm && produtos.some((p) => p.id === m.estoque_item_id),
   )
-  if (aprendido) return { estoqueItemId: aprendido.estoque_item_id, origem: 'aprendido', fator: aprendido.fator > 0 ? aprendido.fator : 1 }
+  const fatorDe = (f: number) => (f > 0 ? f : 1)
+  if (aprendido) {
+    return { estoqueItemId: aprendido.estoque_item_id, origem: 'aprendido', fator: fatorDe(aprendido.fator), mesmoFornecedor: true }
+  }
+
+  // O mesmo nome já vinculado em nota de outro fornecedor vale também.
+  const conhecidos = mapeamentos.filter((m) => produtos.some((p) => p.id === m.estoque_item_id))
+  const deOutro = conhecidos.find((m) => m.descricao_norm === norm)
+  if (deOutro) {
+    return { estoqueItemId: deOutro.estoque_item_id, origem: 'aprendido', fator: fatorDe(deOutro.fator), mesmoFornecedor: false }
+  }
 
   let melhor: { id: string; score: number } | null = null
   for (const p of produtos) {
     const score = pontuarProduto(descricao, p)
     if (score >= LIMIAR_SUGESTAO && (!melhor || score > melhor.score)) melhor = { id: p.id, score }
+  }
+  // Além do nome do produto, compara com os nomes que ele já teve em outras notas.
+  for (const m of conhecidos) {
+    const score = compartilhaPalavra(descricao, m.descricao_norm) ? similaridade(descricao, m.descricao_norm) : 0
+    if (score >= LIMIAR_SUGESTAO && (!melhor || score > melhor.score)) melhor = { id: m.estoque_item_id, score }
   }
   return melhor ? { estoqueItemId: melhor.id, origem: 'sugerido', fator: 1 } : null
 }
@@ -265,6 +282,12 @@ const UNIDADES_DA_NOTA: Record<string, EstoqueUnidade> = {
 
 export function unidadeDaNota(unidade: string): EstoqueUnidade | null {
   return UNIDADES_DA_NOTA[unidade.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z]/g, '').toUpperCase()] ?? null
+}
+
+// Unidade do produto criado em "Outros". Unidade do estoque não aceita quebrado.
+export function unidadeDoProdutoNovo(unidade: string, quantidade: number): EstoqueUnidade {
+  const u = unidadeDaNota(unidade) ?? 'Unidade'
+  return u === 'Unidade' && !Number.isInteger(quantidade) ? 'Quilo' : u
 }
 
 const EMBALAGENS: EstoqueUnidade[] = ['Caixa', 'Fardo', 'Pacote']

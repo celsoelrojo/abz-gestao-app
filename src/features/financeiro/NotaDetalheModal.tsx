@@ -41,9 +41,14 @@ export function NotaDetalheModal({ conta, onClose }: { conta: ContaPagarRow; onC
             </div>
           )}
 
-          {conta.nota_foto_path && isLoading && <div className="empty-state">Carregando foto…</div>}
-          {conta.nota_foto_path && isError && <div className="empty-state">Não foi possível carregar a foto.</div>}
-          {url && <img src={url} alt="Foto da nota" style={{ maxWidth: '100%', borderRadius: 8, display: 'block', margin: '0 auto' }} />}
+          {conta.nota_foto_path && isLoading && <div className="empty-state">Carregando arquivo…</div>}
+          {conta.nota_foto_path && isError && <div className="empty-state">Não foi possível carregar o arquivo.</div>}
+          {url && conta.nota_foto_path?.endsWith('.pdf') && (
+            <a className="btn btn-primary" href={url} target="_blank" rel="noreferrer">
+              Abrir PDF da nota
+            </a>
+          )}
+          {url && !conta.nota_foto_path?.endsWith('.pdf') && <img src={url} alt="Foto da nota" style={{ maxWidth: '100%', borderRadius: 8, display: 'block', margin: '0 auto' }} />}
         </div>
       </div>
     </div>

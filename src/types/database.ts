@@ -1017,6 +1017,11 @@ export type Database = {
         Args: { p_conta: Record<string, unknown>; p_itens: Record<string, unknown>[]; p_fornecedor_chave: string }
         Returns: string
       }
+      criar_produtos_outros: { Args: { p_itens: Record<string, unknown>[] }; Returns: undefined }
+      vincular_produto_outros: {
+        Args: { p_outros_id: string; p_destino_id: string; p_quantidade: number; p_fator: number }
+        Returns: undefined
+      }
       finalizar_recebimento: { Args: { p_pedido_id: string }; Returns: undefined }
       renomear_taxonomia: { Args: { p_id: string; p_novo: string }; Returns: undefined }
       sinalizar_chegada_reserva: { Args: { p_reserva_id: string; p_chegou: boolean }; Returns: undefined }

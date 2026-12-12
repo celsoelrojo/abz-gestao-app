@@ -22,6 +22,8 @@ import { useFornecedores } from '../compras/useFornecedores'
 import { nomeComMarca, sugestaoCompra } from './estoqueHelpers'
 import { PEDIDOS_COMPRA_KEY, usePedidosCompra } from './usePedidosCompra'
 import { useEstoqueItens } from './useEstoque'
+import { CategoriaFiltroSelect } from './CategoriaFiltroSelect'
+import { useFiltroCategoria } from './useFiltroCategoria'
 
 const paraTexto = (n: number | null | undefined) => (n == null ? '' : String(Number(n.toFixed(4))).replace('.', ','))
 
@@ -84,14 +86,18 @@ export function CotacaoEditor({
     return (fornecedoresCadastrados ?? []).filter((f) => !jaTem.has(f.nome.trim().toLowerCase()) && [...idsDosProdutos(f)].some((id) => idsCotados.has(id)))
   }, [fornecedoresCadastrados, estado.itens, estado.fornecedores])
 
+  const todoEstoque = useMemo(() => estoque ?? [], [estoque])
+  const { filtrados: daCategoria, filtro: filtroCategoria } = useFiltroCategoria(todoEstoque)
   const resultadosBusca = useMemo(() => {
     const termo = buscaProduto.trim().toLowerCase()
-    if (!termo) return []
+    const comCategoria = filtroCategoria.value !== 'Todas'
+    // Com uma categoria escolhida, lista os produtos dela mesmo sem digitar.
+    if (!termo && !comCategoria) return []
     const jaTem = new Set(estado.itens.map((i) => i.estoqueItemId))
-    return (estoque ?? [])
+    return daCategoria
       .filter((i) => !jaTem.has(i.id) && (i.title.toLowerCase().includes(termo) || (i.marca ?? '').toLowerCase().includes(termo)))
-      .slice(0, 8)
-  }, [buscaProduto, estoque, estado.itens])
+      .slice(0, comCategoria ? 30 : 8)
+  }, [buscaProduto, daCategoria, filtroCategoria.value, estado.itens])
 
   function mudar(fn: (e: CotacaoEstado) => CotacaoEstado) {
     setSujo(true)
@@ -317,6 +323,7 @@ export function CotacaoEditor({
           </h4>
           {!bloqueado && (
             <div style={{ marginBottom: 8 }}>
+              <CategoriaFiltroSelect {...filtroCategoria} style={{ maxWidth: 260 }} />
               <input value={buscaProduto} placeholder="Buscar produto do estoque para adicionar…" onChange={(e) => setBuscaProduto(e.target.value)} />
               {resultadosBusca.map((i) => (
                 <button key={i.id} type="button" className="manage-row" style={{ width: '100%', textAlign: 'left', cursor: 'pointer', color: 'inherit', font: 'inherit', marginTop: 4 }} onClick={() => adicionarProduto(i.id)}>

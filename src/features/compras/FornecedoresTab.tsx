@@ -2,12 +2,14 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { confirmar } from '../../store/confirmStore'
 import { mensagemDeErro } from '../../lib/mensagemDeErro'
-import { formatarWhatsapp, normalizarWhatsapp } from '../reservas/whatsapp'
+import { formatarWhatsapp, mascaraTelefone, normalizarWhatsapp } from '../reservas/whatsapp'
 import { nomeComMarca, ordenarPorTitulo } from '../estoque/estoqueHelpers'
 import { useEstoqueItens } from '../estoque/useEstoque'
 import { FORNECEDORES_KEY, excluirFornecedor, salvarFornecedor, useFornecedores } from './useFornecedores'
 import type { FornecedorComProdutos } from './fornecedorHelpers'
 import type { EstoqueItemRow } from '../../types/database'
+import { CategoriaFiltroSelect } from '../estoque/CategoriaFiltroSelect'
+import { useFiltroCategoria } from '../estoque/useFiltroCategoria'
 
 const rotuloProduto = (it: Pick<EstoqueItemRow, 'title' | 'marca' | 'categoria'>) => `${nomeComMarca(it)} (${it.categoria})`
 
@@ -95,7 +97,7 @@ function FornecedorFormModal({
 }) {
   const { data: itens } = useEstoqueItens()
   const [nome, setNome] = useState(fornecedor?.nome ?? '')
-  const [telefone, setTelefone] = useState(fornecedor?.telefone ?? '')
+  const [telefone, setTelefone] = useState(formatarWhatsapp(fornecedor?.telefone ?? null))
   const [responsavel, setResponsavel] = useState(fornecedor?.responsavel ?? '')
   const [produtoIds, setProdutoIds] = useState<string[]>(fornecedor?.fornecedor_produtos.map((p) => p.estoque_item_id) ?? [])
   const [busca, setBusca] = useState('')
@@ -105,6 +107,8 @@ function FornecedorFormModal({
   const todos = useMemo(() => ordenarPorTitulo(itens ?? []), [itens])
   const porId = useMemo(() => new Map(todos.map((it) => [it.id, it])), [todos])
   const disponiveis = useMemo(() => todos.filter((it) => !produtoIds.includes(it.id)), [todos, produtoIds])
+
+  const { filtrados: daCategoria, filtro } = useFiltroCategoria(disponiveis)
 
   // Texto da lista bate exato com um produto -> adiciona na hora (escolher da
   // lista ou digitar o nome inteiro dá no mesmo).
@@ -155,7 +159,7 @@ function FornecedorFormModal({
           <div className="field-row">
             <div className="field">
               <label>Telefone (WhatsApp)</label>
-              <input value={telefone} onChange={(e) => setTelefone(e.target.value)} inputMode="tel" placeholder="(79) 99999-9999" />
+              <input value={telefone} onChange={(e) => setTelefone(mascaraTelefone(e.target.value))} type="tel" inputMode="tel" placeholder="(79)99999-9999" />
               {telefoneInvalido && <span className="field-hint" style={{ color: 'var(--danger)' }}>Informe o DDD e o número.</span>}
             </div>
             <div className="field">
@@ -164,6 +168,7 @@ function FornecedorFormModal({
             </div>
           </div>
 
+          <CategoriaFiltroSelect {...filtro} />
           <div className="field">
             <label>Produtos vendidos ({produtoIds.length})</label>
             <input
@@ -173,7 +178,7 @@ function FornecedorFormModal({
               placeholder="Digite ou escolha um produto do estoque…"
             />
             <datalist id="fornecedor-produtos-list">
-              {disponiveis.map((it) => (
+              {daCategoria.map((it) => (
                 <option key={it.id} value={rotuloProduto(it)} />
               ))}
             </datalist>

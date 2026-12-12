@@ -5,7 +5,7 @@ import { supabase } from '../../lib/supabaseClient'
 import { RESERVA_ORIGENS, RESERVA_PERIODOS, RESERVA_STATUS, RESERVA_STATUS_LABELS } from './reservaConstants'
 import { buildHistoricoEntries, reservaFormError, reservaSlotStats } from './reservaHelpers'
 import { buscarClientePorWhatsapp, type ClienteEncontrado } from './useReservas'
-import { formatarWhatsapp, normalizarWhatsapp } from './whatsapp'
+import { formatarWhatsapp, mascaraTelefone, normalizarWhatsapp } from './whatsapp'
 import type { ReservaPeriodo, ReservaRow, ReservaCapacidadeRow, ReservaStatus } from '../../types/database'
 
 export function ReservaFormModal({
@@ -213,11 +213,11 @@ export function ReservaFormModal({
                 inputMode="tel"
                 value={whatsapp}
                 onChange={(e) => {
-                  setWhatsapp(e.target.value)
+                  setWhatsapp(mascaraTelefone(e.target.value))
                   setClienteInfo(null)
                 }}
                 onBlur={reconhecerCliente}
-                placeholder="(79) 98149-5581"
+                placeholder="(79)98149-5581"
               />
               {clienteInfo?.tipo === 'existente' && (
                 <span className="field-hint">

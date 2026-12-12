@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabaseClient'
 import type { FreelancerRow, Setor } from '../../types/database'
+import { formatarWhatsapp, mascaraTelefone } from '../reservas/whatsapp'
 
 const SETORES: Setor[] = ['Bar', 'Cozinha', 'Salão']
 
@@ -17,7 +18,7 @@ export function FreelancerFormModal({
   const [nome, setNome] = useState(freelancer?.nome ?? '')
   const [setor, setSetor] = useState<Setor>(freelancer?.setor ?? 'Bar')
   const [funcao, setFuncao] = useState(freelancer?.funcao ?? '')
-  const [telefone, setTelefone] = useState(freelancer?.telefone ?? '')
+  const [telefone, setTelefone] = useState(formatarWhatsapp(freelancer?.telefone ?? null))
   const [email, setEmail] = useState(freelancer?.email ?? '')
   const [observacoes, setObservacoes] = useState(freelancer?.observacoes ?? '')
   const [status, setStatus] = useState<'ativo' | 'inativo'>(freelancer?.status ?? 'ativo')
@@ -87,7 +88,14 @@ export function FreelancerFormModal({
           <div className="field-row">
             <div className="field">
               <label>Telefone *</label>
-              <input value={telefone} onChange={(e) => setTelefone(e.target.value)} required />
+              <input
+                type="tel"
+                inputMode="tel"
+                value={telefone}
+                onChange={(e) => setTelefone(mascaraTelefone(e.target.value))}
+                placeholder="(79)99999-9999"
+                required
+              />
             </div>
             <div className="field">
               <label>E-mail</label>

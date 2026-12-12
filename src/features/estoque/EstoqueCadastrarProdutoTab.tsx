@@ -39,6 +39,8 @@ import type {
   EstoqueUnidade,
   UnidadeValidade,
 } from '../../types/database'
+import { CategoriaFiltroSelect } from './CategoriaFiltroSelect'
+import { useFiltroCategoria } from './useFiltroCategoria'
 
 export function EstoqueCadastrarProdutoTab() {
   const profile = useAuthStore((s) => s.profile)
@@ -455,7 +457,8 @@ function ProdutosCadastradosLista({
   const [excluindoId, setExcluindoId] = useState<string | null>(null)
 
   const itensVisiveis = useMemo(() => itens.filter((it) => itemVisivelPara(it, setores)), [itens, setores])
-  const porSetor = useMemo(() => agruparPorCampo(itensVisiveis, (it) => it.categoria, '—'), [itensVisiveis])
+  const { filtrados, filtro } = useFiltroCategoria(itensVisiveis)
+  const porSetor = useMemo(() => agruparPorCampo(filtrados, (it) => it.categoria, '—'), [filtrados])
 
   // Pedido do usuário: botão de excluir só pro Administrador, com caixa de
   // confirmação — usa o ConfirmModal custom (window.confirm não é confiável
@@ -479,6 +482,7 @@ function ProdutosCadastradosLista({
 
   return (
     <div>
+      <CategoriaFiltroSelect {...filtro} style={{ maxWidth: 260 }} />
       {porSetor.length === 0 && <div className="empty-state">Nenhum produto cadastrado ainda.</div>}
       {porSetor.map((grupo) => (
         <div key={grupo.chave} style={{ marginBottom: 20 }}>

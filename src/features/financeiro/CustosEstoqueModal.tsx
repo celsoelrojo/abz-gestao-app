@@ -5,6 +5,8 @@ import { formatCusto, formatQuantidade, itemContaNoCmv } from './cmvHelpers'
 import { parseValorBR } from './contaHelpers'
 import { ESTOQUE_CUSTOS_KEY, salvarCusto, useEstoqueCustos } from './useCmv'
 import type { EstoqueCustoRow, EstoqueItemRow } from '../../types/database'
+import { CategoriaFiltroSelect } from '../estoque/CategoriaFiltroSelect'
+import { useFiltroCategoria } from '../estoque/useFiltroCategoria'
 
 const paraTexto = (v: number) => String(Number(v.toFixed(4))).replace('.', ',')
 
@@ -20,10 +22,12 @@ export function CustosEstoqueModal({ onClose, onSaved }: { onClose: () => void; 
 
   const custoPorItem = useMemo(() => new Map((custos ?? []).map((c) => [c.item_id, c])), [custos])
 
+  const itensDoCmv = useMemo(() => (itens ?? []).filter(itemContaNoCmv), [itens])
+  const { filtrados, filtro } = useFiltroCategoria(itensDoCmv)
+
   const lista = useMemo(() => {
     const termo = busca.trim().toLowerCase()
-    return (itens ?? [])
-      .filter(itemContaNoCmv)
+    return filtrados
       .filter((i) => !termo || i.title.toLowerCase().includes(termo) || (i.marca ?? '').toLowerCase().includes(termo))
       .filter((i) => !soSemCusto || !custoPorItem.has(i.id))
       .sort((a, b) => {
@@ -31,7 +35,7 @@ export function CustosEstoqueModal({ onClose, onSaved }: { onClose: () => void; 
         const peso = (i: EstoqueItemRow) => (!custoPorItem.has(i.id) && i.quantidade > 0 ? 0 : 1)
         return peso(a) - peso(b) || a.title.localeCompare(b.title)
       })
-  }, [itens, busca, soSemCusto, custoPorItem])
+  }, [filtrados, busca, soSemCusto, custoPorItem])
 
   const semCustoComSaldo = (itens ?? []).filter((i) => itemContaNoCmv(i) && i.quantidade > 0 && !custoPorItem.has(i.id)).length
 
@@ -61,6 +65,7 @@ export function CustosEstoqueModal({ onClose, onSaved }: { onClose: () => void; 
             </p>
           )}
 
+          <CategoriaFiltroSelect {...filtro} />
           <div className="reserva-filters">
             <input type="text" placeholder="Buscar produto..." value={busca} onChange={(e) => setBusca(e.target.value)} />
             <button

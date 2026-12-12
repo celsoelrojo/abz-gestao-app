@@ -20,6 +20,8 @@ import { ModoQuantidadeEmbalagem, type ModoQuantidade } from './ModoQuantidadeEm
 import { ESTOQUE_ITENS_KEY, ESTOQUE_MOVIMENTOS_KEY, useEstoqueItens, useEstoqueMovimentos } from './useEstoque'
 import { EstoqueItemList } from './EstoqueItemList'
 import type { EstoqueCategoria, EstoqueMovimentoRow, MotivoRetirada } from '../../types/database'
+import { CategoriaFiltroSelect } from './CategoriaFiltroSelect'
+import { useFiltroCategoria } from './useFiltroCategoria'
 
 export function EstoqueRetiradaTab() {
   const profile = useAuthStore((s) => s.profile)
@@ -42,6 +44,7 @@ export function EstoqueRetiradaTab() {
   const { data: movimentos } = useEstoqueMovimentos()
 
   const itensDoSetor = useMemo(() => ordenarPorTitulo((itens ?? []).filter((it) => itemNoSetor(it, setor))), [itens, setor])
+  const { filtrados: itensDaCategoria, filtro: filtroCategoria } = useFiltroCategoria(itensDoSetor)
   // Produtos com o mesmo nome (subcategorias diferentes) se distinguem pelo texto.
   const rotuloDoItem = (it: (typeof itensDoSetor)[number]) => (it.subcategoria ? `${it.title} (${it.subcategoria})` : it.title)
   const item = itensDoSetor.find((it) => rotuloDoItem(it).toLowerCase() === produtoTexto.trim().toLowerCase())
@@ -142,6 +145,7 @@ export function EstoqueRetiradaTab() {
             </select>
           </div>
         )}
+        <CategoriaFiltroSelect {...filtroCategoria} />
         <div className="field">
           <label>Nome do produto *</label>
           <input
@@ -155,7 +159,7 @@ export function EstoqueRetiradaTab() {
             required
           />
           <datalist id="retirada-produto-list">
-            {itensDoSetor.map((it) => (
+            {itensDaCategoria.map((it) => (
               <option key={it.id} value={rotuloDoItem(it)} />
             ))}
           </datalist>
@@ -199,7 +203,7 @@ export function EstoqueRetiradaTab() {
       </form>
 
       <h4 className="section-label">Itens do setor</h4>
-      <EstoqueItemList itens={itensDoSetor} showSetor={false} search={produtoTexto} />
+      <EstoqueItemList itens={itensDaCategoria} showSetor={false} search={produtoTexto} />
 
       <RetiradaHistorico historico={historico} admin={admin} onEstornar={handleEstornar} />
     </div>

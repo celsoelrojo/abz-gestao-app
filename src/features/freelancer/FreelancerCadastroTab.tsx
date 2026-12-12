@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabaseClient'
 import { FREELANCERS_KEY, useFreelancers } from './useFreelancers'
 import { FreelancerFormModal } from './FreelancerFormModal'
 import type { FreelancerRow, Setor } from '../../types/database'
+import { formatarWhatsapp } from '../reservas/whatsapp'
 
 const SETORES: Setor[] = ['Bar', 'Cozinha', 'Salão']
 
@@ -56,7 +57,7 @@ export function FreelancerCadastroTab() {
                 <div className="manage-row-info">
                   <strong>{f.nome}</strong>
                   <span>
-                    {f.funcao} · {f.telefone}
+                    {f.funcao} · {formatarWhatsapp(f.telefone)}
                     {!f.email ? '' : ` · ${f.email}`}
                     {f.status === 'inativo' ? ' · inativo' : ''}
                     {f.profile_id ? ' · 🔑 tem conta de login' : ''}

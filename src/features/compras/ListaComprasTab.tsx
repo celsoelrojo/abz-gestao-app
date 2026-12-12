@@ -13,6 +13,8 @@ import { EnviarCotacaoModal } from './EnviarCotacaoModal'
 import { FILTRO_SEM_FORNECEDOR, itemPassaNoFiltroFornecedor, nomesDosFornecedores, type NecessidadeItem } from './fornecedorHelpers'
 import { useFornecedores } from './useFornecedores'
 import type { EstoqueCategoria } from '../../types/database'
+import { CategoriaFiltroSelect } from '../estoque/CategoriaFiltroSelect'
+import { useFiltroCategoria } from '../estoque/useFiltroCategoria'
 
 // Produto feito na casa (Remanufaturado com ficha de produção) não entra para
 // compra: entram os ingredientes da ficha, na quantidade que leva o produto ao
@@ -42,9 +44,12 @@ export function ListaComprasTab() {
   const motivoSemFicha = useMemo(() => new Map(necessidade.semFicha.map((s) => [s.item.id, s.motivo])), [necessidade])
   const quantidadeDe = (id: string) => compraPorId.get(id)?.quantidade ?? null
 
-  const sugeridos = (itens ?? []).filter(
+  const doFiltro = (itens ?? []).filter(
     (it) => compraPorId.has(it.id) && noSetor(it) && itemPassaNoFiltroFornecedor(it.id, filtroFornecedor, fornecedores),
   )
+  // A categoria só filtra o que aparece: o que já foi marcado em outra continua marcado.
+  const { filtrados: sugeridos, filtro } = useFiltroCategoria(doFiltro)
+  const marcados = doFiltro.filter((it) => selecionados.has(it.id))
   const aProduzir = necessidade.produzir.filter((p) => noSetor(p.item))
   const grupos = agruparPorCampo(sugeridos, (it) => it.produto_categoria, 'Sem categoria')
 
@@ -60,12 +65,11 @@ export function ListaComprasTab() {
   }
 
   function cotarSelecionados() {
-    const escolhidos = sugeridos.filter((it) => selecionados.has(it.id))
-    setCotacao({ ...novaCotacaoVazia(), titulo: tituloPadrao(), itens: escolhidos.map((it) => itemDeCotacao(it, quantidadeDe(it.id))) })
+    setCotacao({ ...novaCotacaoVazia(), titulo: tituloPadrao(), itens: marcados.map((it) => itemDeCotacao(it, quantidadeDe(it.id))) })
   }
 
   // Mensagem de cotação: os marcados; sem marcação, tudo o que está na lista.
-  const paraEnviar: NecessidadeItem[] = (selecionados.size > 0 ? sugeridos.filter((it) => selecionados.has(it.id)) : sugeridos).map((it) => ({
+  const paraEnviar: NecessidadeItem[] = (marcados.length > 0 ? marcados : sugeridos).map((it) => ({
     id: it.id,
     title: nomeComMarca(it),
     unidade: it.unidade,
@@ -95,14 +99,21 @@ export function ListaComprasTab() {
             </select>
           </div>
         )}
+        <CategoriaFiltroSelect {...filtro} style={{ maxWidth: 260, marginBottom: 16 }} />
       </div>
-      {podeCotar && sugeridos.length > 0 && (
+      {podeCotar && (sugeridos.length > 0 || marcados.length > 0) && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 16 }}>
-          <button type="button" className="btn btn-ghost" onClick={() => setSelecionados(todosMarcados ? new Set() : new Set(sugeridos.map((it) => it.id)))}>
+          <button type="button" className="btn btn-ghost" onClick={() =>
+              setSelecionados((s) => {
+                const novo = new Set(s)
+                sugeridos.forEach((it) => (todosMarcados ? novo.delete(it.id) : novo.add(it.id)))
+                return novo
+              })
+            }>
             {todosMarcados ? 'Limpar seleção' : 'Selecionar todos'}
           </button>
-          <button type="button" className="btn btn-primary" disabled={selecionados.size === 0} onClick={cotarSelecionados}>
-            Cotar selecionados ({selecionados.size})
+          <button type="button" className="btn btn-primary" disabled={marcados.length === 0} onClick={cotarSelecionados}>
+            Cotar selecionados ({marcados.length})
           </button>
           <button type="button" className="btn btn-ghost" onClick={() => setEnviando(true)}>
             Enviar aos fornecedores ({paraEnviar.length})

@@ -9,6 +9,8 @@ import { FICHA_SETORES } from './fichaConstants'
 import { calcFichaCustos, calcIngredienteCustoTotal, calcIngredienteCustoUnitario } from './fichaHelpers'
 import { fichaImagemUrl, uploadFichaImagem } from './fichaStorage'
 import type { FichaIngredienteTecnica, FichaTecnicaRow, FichaVinculo, FichaVinculoTipo } from '../../types/database'
+import { CategoriaFiltroSelect } from '../estoque/CategoriaFiltroSelect'
+import { comSelecionado, useFiltroCategoria } from '../estoque/useFiltroCategoria'
 
 function novoIngrediente(): FichaIngredienteTecnica {
   return {
@@ -77,6 +79,7 @@ export function FichaTecnicaFormModal({
   const { data: taxonomias } = useTaxonomias('ficha_tecnica')
   const { data: estoqueItens } = useEstoqueItens()
   const estoqueItensDoSetor = useMemo(() => (estoqueItens ?? []).filter((it) => itemNoSetor(it, setor)), [estoqueItens, setor])
+  const { filtrados: itensDaCategoria, filtro: filtroCategoria } = useFiltroCategoria(estoqueItensDoSetor)
   const categoriaOptions = useMemo(() => taxonomiaValores(taxonomias ?? [], setor, 'categoria'), [taxonomias, setor])
   const subcategoriaOptions = useMemo(
     () => taxonomiaValores(taxonomias ?? [], setor, 'subcategoria'),
@@ -234,6 +237,7 @@ export function FichaTecnicaFormModal({
           </div>
 
           <h4 className="section-label">Ingredientes e custos</h4>
+          <CategoriaFiltroSelect {...filtroCategoria} style={{ maxWidth: 260 }} />
           <div className="manage-list">
             {ingredientes.map((ing) => {
               const item = estoqueItensDoSetor.find((it) => it.id === ing.estoqueItemId)
@@ -242,7 +246,7 @@ export function FichaTecnicaFormModal({
                   <div className="manage-row-info" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
                     <select value={ing.estoqueItemId} onChange={(e) => updateIngrediente(ing.id, { estoqueItemId: e.target.value })}>
                       <option value="">Produto...</option>
-                      {estoqueItensDoSetor.map((it) => (
+                      {comSelecionado(itensDaCategoria, estoqueItensDoSetor, ing.estoqueItemId).map((it) => (
                         <option key={it.id} value={it.id}>
                           {it.title}
                         </option>

@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import { formatQuantidade } from './cmvHelpers'
 import { ordenarProdutosParaNota } from './notaHelpers'
 import type { EstoqueItemRow } from '../../types/database'
+import { CategoriaFiltroSelect } from '../estoque/CategoriaFiltroSelect'
+import { useFiltroCategoria } from '../estoque/useFiltroCategoria'
 
 // Seletor de produto do estoque para uma linha da nota: busca por nome/marca e,
 // sem busca, os mais parecidos com o texto da nota aparecem primeiro.
@@ -19,7 +21,8 @@ export function ProdutoNotaPicker({
   onClose: () => void
 }) {
   const [busca, setBusca] = useState('')
-  const lista = useMemo(() => ordenarProdutosParaNota(descricaoNota, produtos, busca), [descricaoNota, produtos, busca])
+  const { filtrados, filtro } = useFiltroCategoria(produtos)
+  const lista = useMemo(() => ordenarProdutosParaNota(descricaoNota, filtrados, busca), [descricaoNota, filtrados, busca])
 
   return (
     <div className="modal-overlay">
@@ -34,6 +37,7 @@ export function ProdutoNotaPicker({
           <p className="field-hint">
             Item da nota: <strong>{descricaoNota}</strong>
           </p>
+          <CategoriaFiltroSelect {...filtro} />
           <input
             type="text"
             autoFocus

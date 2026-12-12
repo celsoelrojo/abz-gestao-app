@@ -36,6 +36,8 @@ import type {
   ProducaoRendimentoUnidade,
   ProducaoVinculo,
 } from '../../types/database'
+import { CategoriaFiltroSelect } from '../estoque/CategoriaFiltroSelect'
+import { comSelecionado, useFiltroCategoria } from '../estoque/useFiltroCategoria'
 
 function novoIngrediente(): ProducaoIngrediente {
   return { id: crypto.randomUUID(), estoqueItemId: '', quantidade: null, custoUnitario: null, percentualPerda: null }
@@ -107,6 +109,7 @@ export function FichaProducaoFormModal({
 
   const { data: estoqueItens } = useEstoqueItens()
   const estoqueItensDoSetor = useMemo(() => (estoqueItens ?? []).filter((it) => itemNoSetor(it, setor)), [estoqueItens, setor])
+  const { filtrados: itensDaCategoria, filtro: filtroCategoria } = useFiltroCategoria(estoqueItensDoSetor)
   const vinculoOptions = useVinculoOptions(vinculoTipo || null, setor, ficha?.id)
 
   const custoTotalReceita = useMemo(() => calcProducaoFichaCustoTotal(ingredientes), [ingredientes])
@@ -401,6 +404,7 @@ export function FichaProducaoFormModal({
           </div>
 
           <h4 className="section-label">Ingredientes</h4>
+          <CategoriaFiltroSelect {...filtroCategoria} style={{ maxWidth: 260 }} />
           <div className="manage-list">
             {ingredientes.map((ing) => {
               const item = estoqueItensDoSetor.find((it) => it.id === ing.estoqueItemId)
@@ -409,7 +413,7 @@ export function FichaProducaoFormModal({
                   <div className="manage-row-info" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
                     <select value={ing.estoqueItemId} onChange={(e) => updateIngrediente(ing.id, { estoqueItemId: e.target.value })}>
                       <option value="">Produto...</option>
-                      {estoqueItensDoSetor.map((it) => (
+                      {comSelecionado(itensDaCategoria, estoqueItensDoSetor, ing.estoqueItemId).map((it) => (
                         <option key={it.id} value={it.id}>
                           {it.title}
                         </option>

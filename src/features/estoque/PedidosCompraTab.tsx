@@ -18,6 +18,8 @@ import {
   type NovoPedidoItem,
 } from './usePedidosCompra'
 import type { EstoqueCategoria, EstoqueItemRow, PedidoCompraRow } from '../../types/database'
+import { CategoriaFiltroSelect } from './CategoriaFiltroSelect'
+import { useFiltroCategoria } from './useFiltroCategoria'
 
 interface LinhaForm {
   id: string
@@ -46,6 +48,10 @@ export function PedidosCompraTab() {
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+
+  const todosItens = useMemo(() => itens ?? [], [itens])
+  const { filtrados: itensDaCategoria, filtro } = useFiltroCategoria(todosItens)
+  const idsDaCategoria = new Set(itensDaCategoria.map((it) => it.id))
 
   const itensPorSetor = useMemo(() => {
     const map = new Map<EstoqueCategoria, EstoqueItemRow[]>()
@@ -132,6 +138,7 @@ export function PedidosCompraTab() {
         <label className="section-label" style={{ marginTop: 8 }}>
           Itens
         </label>
+        <CategoriaFiltroSelect {...filtro} style={{ maxWidth: 260 }} />
         {linhas.map((linha) => {
           const opcoes = itensPorSetor.get(linha.setor) ?? []
           const item = resolverItem(linha)
@@ -159,7 +166,7 @@ export function PedidosCompraTab() {
                   placeholder="Digite pra buscar..."
                 />
                 <datalist id={`pedido-prod-${linha.id}`}>
-                  {opcoes.map((it) => (
+                  {opcoes.filter((it) => idsDaCategoria.has(it.id)).map((it) => (
                     <option key={it.id} value={nomeComMarca(it)} />
                   ))}
                 </datalist>

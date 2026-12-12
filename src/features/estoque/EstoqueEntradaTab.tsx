@@ -9,6 +9,8 @@ import { aceitaSomenteInteiro, embalagensPorUnidadesSoltas, ordenarPorTitulo, po
 import { ModoQuantidadeEmbalagem, type ModoQuantidade } from './ModoQuantidadeEmbalagem'
 import { ESTOQUE_ITENS_KEY, ESTOQUE_MOVIMENTOS_KEY, useEstoqueItens } from './useEstoque'
 import type { EstoqueCategoria } from '../../types/database'
+import { CategoriaFiltroSelect } from './CategoriaFiltroSelect'
+import { useFiltroCategoria } from './useFiltroCategoria'
 
 // Pedido do usuário: só 6 campos (Setor, Nome do produto, Quantidade, Data de
 // entrada, Responsável, Observação), e o produto tem que ser um já cadastrado
@@ -42,6 +44,7 @@ export function EstoqueEntradaTab({ onIrParaCadastro }: { onIrParaCadastro?: () 
     () => ordenarPorTitulo((itens ?? []).filter((it) => itemNoSetor(it, setor))),
     [itens, setor],
   )
+  const { filtrados: itensDaCategoria, filtro: filtroCategoria } = useFiltroCategoria(itensDoSetor)
   const produtoSelecionado = useMemo(
     () => itensDoSetor.find((it) => it.title.toLowerCase() === produtoTexto.trim().toLowerCase()) ?? null,
     [itensDoSetor, produtoTexto],
@@ -113,6 +116,7 @@ export function EstoqueEntradaTab({ onIrParaCadastro }: { onIrParaCadastro?: () 
           </select>
         </div>
 
+        <CategoriaFiltroSelect {...filtroCategoria} />
         <div className="field">
           <label>Nome do produto *</label>
           {itensDoSetor.length === 0 ? (
@@ -141,7 +145,7 @@ export function EstoqueEntradaTab({ onIrParaCadastro }: { onIrParaCadastro?: () 
                 required
               />
               <datalist id="entrada-produto-list">
-                {itensDoSetor.map((it) => (
+                {itensDaCategoria.map((it) => (
                   <option key={it.id} value={it.title} />
                 ))}
               </datalist>

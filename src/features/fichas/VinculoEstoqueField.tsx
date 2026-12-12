@@ -1,6 +1,8 @@
 import { ordenarPorTitulo } from '../estoque/estoqueHelpers'
 import { CRIAR_PRODUTO, motivoProdutoIncompativel, unidadeEstoqueDoRendimento } from './vinculoEstoque'
 import type { EstoqueItemRow, ProducaoRendimentoUnidade } from '../../types/database'
+import { CategoriaFiltroSelect } from '../estoque/CategoriaFiltroSelect'
+import { comSelecionado, useFiltroCategoria } from '../estoque/useFiltroCategoria'
 
 // "Produto do estoque que recebe a produção", dentro do formulário da ficha.
 export function VinculoEstoqueField({
@@ -24,7 +26,11 @@ export function VinculoEstoqueField({
   const nome = nomeFicha.trim()
   const mesmoNome = itensDoSetor.find((it) => it.title.trim().toLowerCase() === nome.toLowerCase())
 
+  const { filtrados, filtro } = useFiltroCategoria(itensDoSetor)
+
   return (
+    <>
+    <CategoriaFiltroSelect {...filtro} />
     <div className="field">
       <label>Produto do estoque que recebe a produção</label>
       <select value={valor} onChange={(e) => onChange(e.target.value)} disabled={!unidade && !valor}>
@@ -34,7 +40,7 @@ export function VinculoEstoqueField({
             + Criar produto novo{nome ? ` "${nome}"` : ' com o nome da ficha'}
           </option>
         )}
-        {ordenarPorTitulo(itensDoSetor).map((it) => {
+        {ordenarPorTitulo(comSelecionado(filtrados, itensDoSetor, valor)).map((it) => {
           const motivo = motivoProdutoIncompativel(it, fichaId, rendimento)
           return (
             <option key={it.id} value={it.id} disabled={!!motivo && it.id !== valor}>
@@ -57,5 +63,6 @@ export function VinculoEstoqueField({
         </span>
       )}
     </div>
+    </>
   )
 }

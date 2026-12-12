@@ -8,6 +8,8 @@ import { visibleCategorias } from './estoqueAccess'
 import { agruparPorCampo, agruparPorSetor, estoqueItemCritico, ordenarPorTitulo } from './estoqueHelpers'
 import { ESTOQUE_ITENS_KEY, useEstoqueItens } from './useEstoque'
 import type { EstoqueCategoria, EstoqueItemRow } from '../../types/database'
+import { CategoriaFiltroSelect } from './CategoriaFiltroSelect'
+import { useFiltroCategoria } from './useFiltroCategoria'
 
 export function EstoqueLimitesTab() {
   const profile = useAuthStore((s) => s.profile)
@@ -25,13 +27,15 @@ export function EstoqueLimitesTab() {
   // de um setor (Administrador) — Gestor de setor só enxerga o próprio, aí
   // repetir o nível não agrega.
   const mostrarSetor = setores.length > 1 && filtroSetor === 'Todos'
-  const gruposSetor = useMemo(() => agruparPorSetor(itensEscopo), [itensEscopo])
+  const { filtrados, filtro } = useFiltroCategoria(itensEscopo)
+  const gruposSetor = useMemo(() => agruparPorSetor(filtrados), [filtrados])
 
   if (isLoading) return <div className="empty-state">Carregando…</div>
 
   return (
     <div>
       {setores.length > 1 && <SetorFiltroSelect value={filtroSetor} onChange={setFiltroSetor} setores={setores} />}
+      <CategoriaFiltroSelect {...filtro} style={{ maxWidth: 260 }} />
       {gruposSetor.length === 0 && <div className="empty-state">Nenhum produto cadastrado.</div>}
       {gruposSetor.map((grupoSetor) => (
         <div key={grupoSetor.chave} style={{ marginBottom: 28 }}>

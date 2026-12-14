@@ -95,6 +95,45 @@ export async function baixarComDocumento(id: string, p: PagamentoInput, path: st
   if (error) throw error
 }
 
+export const RECORRENCIAS_KEY = ['contas_recorrencias']
+
+// Grupos que repetem todo mês sem data para acabar (migration 0069).
+export function useRecorrencias() {
+  return useQuery({
+    queryKey: RECORRENCIAS_KEY,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('contas_recorrencias').select('grupo_id')
+      if (error) throw error
+      return new Set((data as { grupo_id: string }[]).map((r) => r.grupo_id))
+    },
+  })
+}
+
+export async function criarDespesaRecorrente(input: ContaInput): Promise<void> {
+  const { error } = await supabase.rpc('criar_despesa_recorrente', { p_conta: { ...input } })
+  if (error) throw error
+}
+
+// Numa despesa de todo mês, a mudança vale também para os meses seguintes já lançados.
+export async function atualizarMesesSeguintes(grupoId: string, depoisDe: string, input: ContaInput): Promise<void> {
+  const { descricao, fornecedor, categoria, valor, observacoes } = input
+  const { error } = await supabase
+    .from('contas_pagar')
+    .update({ descricao, fornecedor, categoria, valor, observacoes })
+    .eq('grupo_id', grupoId)
+    .is('pago_em', null)
+    .gt('vencimento', depoisDe)
+  if (error) throw error
+}
+
+// Para de repetir e apaga os meses futuros ainda não pagos. O que já venceu fica.
+export async function encerrarRecorrencia(grupoId: string, hoje: string): Promise<void> {
+  const { error } = await supabase.from('contas_recorrencias').delete().eq('grupo_id', grupoId)
+  if (error) throw error
+  const { error: erroContas } = await supabase.from('contas_pagar').delete().eq('grupo_id', grupoId).is('pago_em', null).gt('vencimento', hoje)
+  if (erroContas) throw erroContas
+}
+
 // Edita só esta conta (não as outras parcelas do grupo).
 export async function atualizarConta(id: string, input: ContaInput): Promise<void> {
   const { data, error } = await supabase.from('contas_pagar').update(input).eq('id', id).select('id')

@@ -20,6 +20,9 @@ import {
   excluirConta,
   useContasPagar,
   useContasPagarRealtime,
+  encerrarRecorrencia,
+  RECORRENCIAS_KEY,
+  useRecorrencias,
 } from './useContasPagar'
 import { FinanceiroAbas } from './FinanceiroAbas'
 import { ContaFormModal } from './ContaFormModal'
@@ -42,6 +45,7 @@ export function FinanceiroPage({ tipo }: { tipo: TipoConta }) {
   useContasPagarRealtime()
   const { data: estoque } = useEstoqueItens()
   const [verOutros, setVerOutros] = useState(false)
+  const { data: recorrencias } = useRecorrencias()
 
   const hoje = isoDate(new Date())
   const [aba, setAba] = useState<'abertas' | 'pagas'>('abertas')
@@ -84,6 +88,7 @@ export function FinanceiroPage({ tipo }: { tipo: TipoConta }) {
 
   async function recarregar() {
     await queryClient.invalidateQueries({ queryKey: CONTAS_PAGAR_KEY })
+    await queryClient.invalidateQueries({ queryKey: RECORRENCIAS_KEY })
   }
 
   async function desfazer(c: ContaPagarRow) {
@@ -106,6 +111,19 @@ export function FinanceiroPage({ tipo }: { tipo: TipoConta }) {
     }
   }
 
+  const repeteTodoMes = (c: ContaPagarRow) => !!c.grupo_id && !!recorrencias?.has(c.grupo_id)
+
+  async function encerrar(c: ContaPagarRow) {
+    if (!c.grupo_id) return
+    if (!(await confirmar(`Parar de repetir "${c.descricao}"? Os meses futuros ainda não pagos serão apagados.`))) return
+    try {
+      await encerrarRecorrencia(c.grupo_id, hoje)
+      await recarregar()
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Erro ao encerrar a repetição.')
+    }
+  }
+
   // Sem o estoque carregado, todo item pareceria sem vínculo.
   const qtdOutros = estoque
     ? estoque.filter((e) => e.categoria === 'Outros').length + itensSemVinculo(contas ?? [], new Set(estoque.map((e) => e.id))).length
@@ -123,6 +141,7 @@ export function FinanceiroPage({ tipo }: { tipo: TipoConta }) {
             <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '4px 0' }}>
               <span className={`badge-status ${CONTA_SITUACAO_BADGE_CLASS[situacao]}`}>{CONTA_SITUACAO_LABELS[situacao]}</span>
               <span className="badge-status badge-status-pendente">{c.categoria}</span>
+            {repeteTodoMes(c) && <span className="badge-status badge-status-ativa">Todo mês</span>}
             </span>
             <span style={{ display: 'block' }}>
               {formatBRL(c.valor)} · vence {formatDateBR(c.vencimento)}
@@ -152,7 +171,12 @@ export function FinanceiroPage({ tipo }: { tipo: TipoConta }) {
                 Desfazer
               </button>
             )}
-            <button className="icon-btn" title="Editar" onClick={() => setEditing(c)}>
+            {repeteTodoMes(c) && (
+            <button className="btn btn-ghost" onClick={() => encerrar(c)}>
+              Encerrar repetição
+            </button>
+          )}
+          <button className="icon-btn" title="Editar" onClick={() => setEditing(c)}>
               ✎
             </button>
             <button className="icon-btn danger" title="Excluir" onClick={() => excluir(c)}>
@@ -282,6 +306,7 @@ export function FinanceiroPage({ tipo }: { tipo: TipoConta }) {
         <ContaFormModal
           tipo={tipo}
           conta={editing}
+          recorrente={!!editing && repeteTodoMes(editing)}
           onClose={() => {
             setCreating(false)
             setEditing(null)

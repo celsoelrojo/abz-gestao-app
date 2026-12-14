@@ -3,17 +3,20 @@ import { isoDate } from '../../lib/date'
 import { ehMercadoria } from './cmvHelpers'
 import { CATEGORIAS_COMPRA, CATEGORIAS_DESPESA, CONTA_CATEGORIAS, type TipoConta } from './financeiroConstants'
 import { contaFormError, formatBRL, parseValorBR } from './contaHelpers'
-import { atualizarConta, criarContas } from './useContasPagar'
+import { atualizarConta, atualizarMesesSeguintes, criarContas, criarDespesaRecorrente } from './useContasPagar'
 import type { ContaPagarRow } from '../../types/database'
 
 export function ContaFormModal({
   tipo,
   conta,
+  recorrente = false,
   onClose,
   onSaved,
 }: {
   tipo: TipoConta
   conta: ContaPagarRow | null
+  // A conta editada faz parte de uma despesa de todo mês.
+  recorrente?: boolean
   onClose: () => void
   onSaved: () => Promise<void>
 }) {
@@ -30,7 +33,9 @@ export function ContaFormModal({
   const [submitting, setSubmitting] = useState(false)
 
   const valor = parseValorBR(valorTexto)
-  const repeticoesNum = repete ? Number(repeticoes) : 1
+  // Despesa repete sem prazo; compra parcelada continua pedindo quantos meses.
+  const semPrazo = repete && tipo === 'despesas'
+  const repeticoesNum = repete && !semPrazo ? Number(repeticoes) : 1
   // Conta nova só oferece as categorias da tela. Ao editar aparecem todas, para
   // dar pra mover um lançamento errado de Compras para Despesas (e vice-versa).
   const opcoes = conta ? CONTA_CATEGORIAS : tipo === 'compras' ? CATEGORIAS_COMPRA : CATEGORIAS_DESPESA
@@ -57,7 +62,10 @@ export function ContaFormModal({
     }
     setSubmitting(true)
     try {
-      if (conta) await atualizarConta(conta.id, input)
+      if (conta) {
+        await atualizarConta(conta.id, input)
+        if (recorrente && conta.grupo_id) await atualizarMesesSeguintes(conta.grupo_id, conta.vencimento, input)
+      } else if (semPrazo) await criarDespesaRecorrente(input)
       else await criarContas(input, repeticoesNum)
       await onSaved()
     } catch (err) {
@@ -131,6 +139,8 @@ export function ContaFormModal({
             </div>
           )}
 
+          {recorrente && <p className="field-hint">Despesa de todo mês: a alteração vale para este mês e os seguintes.</p>}
+
           {!conta && (
             <div className="field">
               <label>Repetição</label>
@@ -142,7 +152,12 @@ export function ContaFormModal({
                   Todo mês
                 </button>
               </div>
-              {repete && (
+              {semPrazo && (
+                <span className="field-hint">
+                  Essa conta entra todo mês, no mesmo dia, até você tocar em "Encerrar repetição". Ficam lançadas as deste mês e as do próximo.
+                </span>
+              )}
+              {repete && !semPrazo && (
                 <>
                   <input
                     type="number"

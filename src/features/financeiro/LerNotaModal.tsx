@@ -4,7 +4,7 @@ import { confirmar } from '../../store/confirmStore'
 import { diaOperacional, isoDate } from '../../lib/date'
 import { useEstoqueItens, ESTOQUE_ITENS_KEY, ESTOQUE_MOVIMENTOS_KEY } from '../estoque/useEstoque'
 import { useQueryClient } from '@tanstack/react-query'
-import { CONTA_CATEGORIAS, FORMAS_PAGAMENTO } from './financeiroConstants'
+import { CATEGORIAS_COMPRA, FORMAS_PAGAMENTO } from './financeiroConstants'
 import { lerXmlNfe } from './nfeXml'
 import { formatBRL, parseValorBR } from './contaHelpers'
 import {
@@ -60,6 +60,7 @@ const paraTexto = (n: number) => String(Number(n.toFixed(3))).replace('.', ',')
 const CATEGORIA_POR_SETOR: Record<string, string> = {
   Bar: 'Mercadoria – Bebidas',
   Cozinha: 'Mercadoria – Alimentos',
+  'Material de Limpeza': 'Limpeza e descartáveis',
 }
 
 function formaPagamentoConhecida(texto: string): string {
@@ -101,7 +102,7 @@ export function LerNotaModal({
   const [chave, setChave] = useState('')
   const [vencimento, setVencimento] = useState('')
   const [valorTexto, setValorTexto] = useState('')
-  const [categoria, setCategoria] = useState('Outros')
+  const [categoria, setCategoria] = useState('Mercadoria – Outros insumos')
   const [jaPaga, setJaPaga] = useState(false)
   const [pagoEm, setPagoEm] = useState('')
   const [forma, setForma] = useState('')
@@ -186,7 +187,7 @@ export function LerNotaModal({
     // Orçamento ou nota de balcão às vezes não traz o total escrito: vale a soma dos itens.
     const total = nota.valor_total || somaItens(nota.itens)
     setValorTexto(total ? total.toFixed(2).replace('.', ',') : '')
-    setCategoria(primeiro ? (CATEGORIA_POR_SETOR[primeiro.categoria] ?? 'Mercadoria – Outros insumos') : 'Outros')
+    setCategoria(primeiro ? (CATEGORIA_POR_SETOR[primeiro.categoria] ?? 'Mercadoria – Outros insumos') : 'Mercadoria – Outros insumos')
     const formaConhecida = formaPagamentoConhecida(nota.forma_pagamento)
     // Cupom pago no balcão já está pago; nota a prazo (duplicata no XML ou boleto) fica a pagar.
     setJaPaga(!!nota.forma_pagamento && !nota.vencimento && formaConhecida !== 'Boleto')
@@ -467,7 +468,7 @@ export function LerNotaModal({
               <div className="field">
                 <label>Categoria</label>
                 <select value={categoria} onChange={(e) => setCategoria(e.target.value)}>
-                  {CONTA_CATEGORIAS.map((c) => (
+                  {CATEGORIAS_COMPRA.map((c) => (
                     <option key={c} value={c}>
                       {c}
                     </option>

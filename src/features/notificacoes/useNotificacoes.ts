@@ -38,7 +38,7 @@ export async function novoCodigoDestino(id: string): Promise<void> {
 
 export async function atualizarDestino(
   id: string,
-  patch: Partial<Pick<NotificacaoDestinoRow, 'nome' | 'setor' | 'avisar_conclusoes' | 'avisar_pendencias' | 'avisar_requisicoes' | 'ativo'>>,
+  patch: Partial<Pick<NotificacaoDestinoRow, 'nome' | 'setor' | 'avisar_conclusoes' | 'avisar_pendencias' | 'avisar_requisicoes' | 'avisar_pagamentos' | 'ativo'>>,
 ): Promise<void> {
   const { error } = await supabase.from('notificacao_destinos').update(patch).eq('id', id)
   if (error) throw error

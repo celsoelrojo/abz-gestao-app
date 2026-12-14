@@ -3,7 +3,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Icon } from '../../components/Icon'
 import { formatDateBR, isoDate } from '../../lib/date'
 import { confirmar } from '../../store/confirmStore'
-import { CONTA_CATEGORIAS } from './financeiroConstants'
+import { CATEGORIAS_COMPRA, CATEGORIAS_DESPESA, type TipoConta } from './financeiroConstants'
+import { agruparDespesas, contasDoTipo } from './tipoConta'
 import {
   CONTA_SITUACAO_BADGE_CLASS,
   CONTA_SITUACAO_LABELS,
@@ -24,15 +25,18 @@ import { FinanceiroAbas } from './FinanceiroAbas'
 import { ContaFormModal } from './ContaFormModal'
 import { PagarModal } from './PagarModal'
 import { LerNotaModal } from './LerNotaModal'
+import { LerDespesaModal } from './LerDespesaModal'
 import { ItensOutrosModal } from './ItensOutrosModal'
 import { itensSemVinculo } from './itensOutros'
 import { useEstoqueItens } from '../estoque/useEstoque'
 import { NotaDetalheModal } from './NotaDetalheModal'
 import type { ContaPagarRow } from '../../types/database'
 
-// Financeiro, parte 1: Contas a pagar. Exclusivo do Administrador (rota em
-// App.tsx e RLS contas_pagar_admin_all). O CMV é a outra aba (CmvPage).
-export function FinanceiroPage() {
+// Contas a pagar em duas telas: Compras (produtos, que alimentam o CMV) e
+// Despesas (os demais pagamentos). Exclusivo do Administrador (rota em App.tsx
+// e RLS contas_pagar_admin_all).
+export function FinanceiroPage({ tipo }: { tipo: TipoConta }) {
+  const compras = tipo === 'compras'
   const queryClient = useQueryClient()
   const { data: contas, isLoading } = useContasPagar()
   useContasPagarRealtime()
@@ -50,11 +54,12 @@ export function FinanceiroPage() {
   const [lendoNota, setLendoNota] = useState(false)
   const [verNota, setVerNota] = useState<ContaPagarRow | null>(null)
 
-  const resumo = useMemo(() => resumirContas(contas ?? [], hoje), [contas, hoje])
+  const doTipo = useMemo(() => contasDoTipo(contas ?? [], tipo), [contas, tipo])
+  const resumo = useMemo(() => resumirContas(doTipo, hoje), [doTipo, hoje])
 
   const filtradas = useMemo(() => {
     const termo = busca.trim().toLowerCase()
-    return (contas ?? [])
+    return doTipo
       .filter((c) => filtroCategoria === 'Todas' || c.categoria === filtroCategoria)
       .filter((c) => !filtroMes || c.vencimento.startsWith(filtroMes))
       .filter(
@@ -64,7 +69,7 @@ export function FinanceiroPage() {
           (c.fornecedor ?? '').toLowerCase().includes(termo) ||
           c.categoria.toLowerCase().includes(termo),
       )
-  }, [contas, busca, filtroCategoria, filtroMes])
+  }, [doTipo, busca, filtroCategoria, filtroMes])
 
   const abertas = useMemo(() => ordenarEmAberto(filtradas.filter((c) => !c.pago_em)), [filtradas])
   const pagas = useMemo(() => ordenarPagas(filtradas.filter((c) => !!c.pago_em)), [filtradas])
@@ -73,8 +78,8 @@ export function FinanceiroPage() {
 
   // Categorias que realmente existem + as padrão, pro filtro.
   const categoriasFiltro = useMemo(
-    () => Array.from(new Set([...CONTA_CATEGORIAS, ...(contas ?? []).map((c) => c.categoria)])),
-    [contas],
+    () => Array.from(new Set([...(compras ? CATEGORIAS_COMPRA : CATEGORIAS_DESPESA), ...doTipo.map((c) => c.categoria)])),
+    [compras, doTipo],
   )
 
   async function recarregar() {
@@ -106,6 +111,58 @@ export function FinanceiroPage() {
     ? estoque.filter((e) => e.categoria === 'Outros').length + itensSemVinculo(contas ?? [], new Set(estoque.map((e) => e.id))).length
     : 0
 
+  function linhaDaConta(c: ContaPagarRow) {
+      const situacao = situacaoConta(c, hoje)
+      return (
+        <div className="manage-row" key={c.id} style={{ alignItems: 'flex-start', flexWrap: 'wrap' }}>
+          <div className="manage-row-info">
+            <strong>
+              {c.descricao}
+              {c.parcela && c.parcelas ? ` (${c.parcela}/${c.parcelas})` : ''}
+            </strong>
+            <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '4px 0' }}>
+              <span className={`badge-status ${CONTA_SITUACAO_BADGE_CLASS[situacao]}`}>{CONTA_SITUACAO_LABELS[situacao]}</span>
+              <span className="badge-status badge-status-pendente">{c.categoria}</span>
+            </span>
+            <span style={{ display: 'block' }}>
+              {formatBRL(c.valor)} · vence {formatDateBR(c.vencimento)}
+              {c.fornecedor ? ` · ${c.fornecedor}` : ''}
+            </span>
+            {c.pago_em && (
+              <span style={{ display: 'block' }}>
+                Pago em {formatDateBR(c.pago_em)}: {formatBRL(c.valor_pago ?? c.valor)}
+                {c.forma_pagamento ? ` (${c.forma_pagamento})` : ''}
+              </span>
+            )}
+            {c.observacoes && <span style={{ display: 'block', whiteSpace: 'pre-wrap' }}>{c.observacoes}</span>}
+            {(c.nota_foto_path || c.itens_nota) && (
+              <button type="button" className="btn btn-ghost" style={{ marginTop: 6 }} onClick={() => setVerNota(c)}>
+                {compras ? 'Ver nota' : 'Ver documento'}
+              </button>
+            )}
+          </div>
+          <div className="manage-row-actions" style={{ flexWrap: 'wrap' }}>
+            {!c.pago_em && (
+              <button className="btn btn-primary" onClick={() => setPagando(c)}>
+                Marcar paga
+              </button>
+            )}
+            {c.pago_em && (
+              <button className="btn btn-ghost" onClick={() => desfazer(c)}>
+                Desfazer
+              </button>
+            )}
+            <button className="icon-btn" title="Editar" onClick={() => setEditing(c)}>
+              ✎
+            </button>
+            <button className="icon-btn danger" title="Excluir" onClick={() => excluir(c)}>
+              🗑
+            </button>
+          </div>
+        </div>
+      )
+  }
+
   if (isLoading) return <div className="empty-state">Carregando…</div>
 
   const hasFiltros = !!(busca.trim() || filtroMes || filtroCategoria !== 'Todas')
@@ -114,8 +171,12 @@ export function FinanceiroPage() {
     <div className="container">
       <div className="checklist-header">
         <div>
-          <h2 className="page-title">Financeiro</h2>
-          <p className="page-subtitle">Contas a pagar</p>
+          <h2 className="page-title">{compras ? 'Compras' : 'Despesas'}</h2>
+          <p className="page-subtitle">
+            {compras
+              ? 'Produtos comprados de fornecedores. As categorias de Mercadoria entram no CMV.'
+              : 'Pessoal, impostos, contas fixas e outros pagamentos. Não entram no CMV.'}
+          </p>
         </div>
       </div>
 
@@ -139,16 +200,26 @@ export function FinanceiroPage() {
         </button>
         <button type="button" className="quick-btn" onClick={() => setCreating(true)}>
           <Icon name="financeiro-nova" className="quick-icon" />
-          <span className="quick-label">Nova Conta</span>
+          <span className="quick-label">{compras ? 'Nova Compra' : 'Nova Despesa'}</span>
         </button>
-        <button type="button" className="quick-btn" onClick={() => setLendoNota(true)}>
-          <Icon name="financeiro-nota" className="quick-icon" />
-          <span className="quick-label">Ler Nota</span>
-        </button>
-        <button type="button" className="quick-btn" onClick={() => setVerOutros(true)} disabled={!estoque}>
-          <Icon name="financeiro-custos" className="quick-icon" />
-          <span className="quick-label">Outros ({qtdOutros})</span>
-        </button>
+        {!compras && (
+          <button type="button" className="quick-btn" onClick={() => setLendoNota(true)}>
+            <Icon name="financeiro-nota" className="quick-icon" />
+            <span className="quick-label">Ler Documento</span>
+          </button>
+        )}
+        {compras && (
+          <>
+            <button type="button" className="quick-btn" onClick={() => setLendoNota(true)}>
+              <Icon name="financeiro-nota" className="quick-icon" />
+              <span className="quick-label">Ler Nota</span>
+            </button>
+            <button type="button" className="quick-btn" onClick={() => setVerOutros(true)} disabled={!estoque}>
+              <Icon name="financeiro-custos" className="quick-icon" />
+              <span className="quick-label">Outros ({qtdOutros})</span>
+            </button>
+          </>
+        )}
         <button
           type="button"
           className={`quick-btn ${aba === 'pagas' ? 'quick-btn-active' : ''}`}
@@ -194,62 +265,22 @@ export function FinanceiroPage() {
         <div className="empty-state">{aba === 'abertas' ? 'Nenhuma conta a pagar.' : 'Nenhuma conta paga.'}</div>
       )}
 
-      <div className="manage-list">
-        {lista.map((c) => {
-          const situacao = situacaoConta(c, hoje)
-          return (
-            <div className="manage-row" key={c.id} style={{ alignItems: 'flex-start', flexWrap: 'wrap' }}>
-              <div className="manage-row-info">
-                <strong>
-                  {c.descricao}
-                  {c.parcela && c.parcelas ? ` (${c.parcela}/${c.parcelas})` : ''}
-                </strong>
-                <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '4px 0' }}>
-                  <span className={`badge-status ${CONTA_SITUACAO_BADGE_CLASS[situacao]}`}>{CONTA_SITUACAO_LABELS[situacao]}</span>
-                  <span className="badge-status badge-status-pendente">{c.categoria}</span>
-                </span>
-                <span style={{ display: 'block' }}>
-                  {formatBRL(c.valor)} · vence {formatDateBR(c.vencimento)}
-                  {c.fornecedor ? ` · ${c.fornecedor}` : ''}
-                </span>
-                {c.pago_em && (
-                  <span style={{ display: 'block' }}>
-                    Pago em {formatDateBR(c.pago_em)}: {formatBRL(c.valor_pago ?? c.valor)}
-                    {c.forma_pagamento ? ` (${c.forma_pagamento})` : ''}
-                  </span>
-                )}
-                {c.observacoes && <span style={{ display: 'block', whiteSpace: 'pre-wrap' }}>{c.observacoes}</span>}
-                {(c.nota_foto_path || c.itens_nota) && (
-                  <button type="button" className="btn btn-ghost" style={{ marginTop: 6 }} onClick={() => setVerNota(c)}>
-                    Ver nota
-                  </button>
-                )}
-              </div>
-              <div className="manage-row-actions" style={{ flexWrap: 'wrap' }}>
-                {!c.pago_em && (
-                  <button className="btn btn-primary" onClick={() => setPagando(c)}>
-                    Marcar paga
-                  </button>
-                )}
-                {c.pago_em && (
-                  <button className="btn btn-ghost" onClick={() => desfazer(c)}>
-                    Desfazer
-                  </button>
-                )}
-                <button className="icon-btn" title="Editar" onClick={() => setEditing(c)}>
-                  ✎
-                </button>
-                <button className="icon-btn danger" title="Excluir" onClick={() => excluir(c)}>
-                  🗑
-                </button>
-              </div>
-            </div>
-          )
-        })}
-      </div>
+      {compras ? (
+        <div className="manage-list">{lista.map(linhaDaConta)}</div>
+      ) : (
+        agruparDespesas(lista, (c) => (aba === 'pagas' ? (c.valor_pago ?? c.valor) : c.valor)).map((grupo) => (
+          <div key={grupo.titulo} style={{ marginBottom: 20 }}>
+            <h4 className="section-label">
+              {grupo.titulo} · {formatBRL(grupo.total)}
+            </h4>
+            <div className="manage-list">{grupo.contas.map(linhaDaConta)}</div>
+          </div>
+        ))
+      )}
 
       {(creating || editing) && (
         <ContaFormModal
+          tipo={tipo}
           conta={editing}
           onClose={() => {
             setCreating(false)
@@ -263,7 +294,18 @@ export function FinanceiroPage() {
         />
       )}
 
-      {lendoNota && (
+      {lendoNota && !compras && (
+        <LerDespesaModal
+          contas={doTipo}
+          onClose={() => setLendoNota(false)}
+          onSaved={async () => {
+            setLendoNota(false)
+            await recarregar()
+          }}
+        />
+      )}
+
+      {lendoNota && compras && (
         <LerNotaModal
           contas={contas ?? []}
           onClose={() => setLendoNota(false)}

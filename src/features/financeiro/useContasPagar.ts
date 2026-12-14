@@ -63,6 +63,28 @@ export async function criarContas(input: ContaInput, repeticoes: number): Promis
   if (error) throw error
 }
 
+// Despesa lida de um documento: guarda o arquivo e, se for comprovante, já
+// entra paga.
+export async function criarDespesaLida(
+  input: ContaInput & { nota_foto_path: string | null },
+  pagamento: PagamentoInput | null,
+): Promise<void> {
+  const { error } = await supabase.from('contas_pagar').insert({
+    ...input,
+    pago_em: pagamento?.pagoEm ?? null,
+    valor_pago: pagamento?.valorPago ?? null,
+    forma_pagamento: pagamento?.formaPagamento ?? null,
+  })
+  if (error) throw error
+}
+
+// Comprovante de uma conta que já estava lançada: dá baixa e anexa o arquivo.
+export async function baixarComDocumento(id: string, p: PagamentoInput, path: string): Promise<void> {
+  await registrarPagamento(id, p)
+  const { error } = await supabase.from('contas_pagar').update({ nota_foto_path: path }).eq('id', id).is('nota_foto_path', null)
+  if (error) throw error
+}
+
 // Edita só esta conta (não as outras parcelas do grupo).
 export async function atualizarConta(id: string, input: ContaInput): Promise<void> {
   const { data, error } = await supabase.from('contas_pagar').update(input).eq('id', id).select('id')

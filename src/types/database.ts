@@ -716,6 +716,7 @@ export type NotificacaoDestinoRow = {
   avisar_conclusoes: boolean
   avisar_pendencias: boolean
   avisar_requisicoes: boolean
+  avisar_pagamentos: boolean
   ativo: boolean
   codigo_ativacao: string | null
   codigo_expira_em: string | null

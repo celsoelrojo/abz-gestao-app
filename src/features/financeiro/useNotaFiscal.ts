@@ -20,6 +20,12 @@ export interface NotaLidaComFoto {
 // A foto vai reduzida para a função `ler-nota` (que chama a IA no servidor, com
 // a chave guardada lá). A resposta é sempre "saneada" antes de ir pra tela.
 export async function lerNotaFiscal(file: File): Promise<NotaLidaComFoto> {
+  const { dados, foto } = await lerArquivo(file)
+  return { nota: sanearNota(dados), foto }
+}
+
+// Envia a foto/PDF para a IA; `modo` escolhe o que ela deve extrair.
+export async function lerArquivo(file: File, modo?: 'despesa'): Promise<{ dados: unknown; foto: Blob }> {
   const pdf = ehPdf(file)
   if (pdf && file.size > PDF_MAX_BYTES) {
     throw new Error('O PDF tem mais de 10 MB. Envie um arquivo menor ou fotografe as páginas.')
@@ -31,7 +37,7 @@ export async function lerNotaFiscal(file: File): Promise<NotaLidaComFoto> {
       })
   const imagem_base64 = await blobParaBase64(foto)
   const { data, error } = await supabase.functions.invoke('ler-nota', {
-    body: { imagem_base64, media_type: pdf ? 'application/pdf' : 'image/jpeg' },
+    body: { imagem_base64, media_type: pdf ? 'application/pdf' : 'image/jpeg', modo },
   })
   if (error) {
     // FunctionsHttpError guarda a Response; a mensagem útil vem no corpo.
@@ -43,7 +49,7 @@ export async function lerNotaFiscal(file: File): Promise<NotaLidaComFoto> {
     }
     throw new Error(`A leitura falhou no servidor (código ${resposta.status}). O arquivo pode ser grande demais ou demorou demais: tente uma foto ou um PDF menor.`)
   }
-  return { nota: sanearNota(data?.nota), foto }
+  return { dados: data?.nota, foto }
 }
 
 export function useNotaMapeamentos() {

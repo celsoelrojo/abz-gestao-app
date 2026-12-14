@@ -41,6 +41,7 @@ const OVERRIDES: Partial<Record<string, { strokeWidth?: number; scale?: number }
   'fichas-producao-hub': { scale: 2 },
   'financeiro-contas': { scale: 2 },
   'financeiro-cmv': { scale: 2 },
+  'financeiro-despesas': { scale: 2 },
   'financeiro-extrato': { scale: 2 },
   'fichas-producao-calculadora': { scale: 2 },
   'fichas-producao-gerenciar': { scale: 2 },
@@ -233,6 +234,13 @@ const PATHS: Record<string, ReactNode> = {
       <rect x="2.5" y="6" width="19" height="12" rx="2" />
       <circle cx="12" cy="12" r="2.6" />
       <path d="M6 9.5v.01M18 14.5v.01" />
+    </>
+  ),
+  // Despesas: boleto com cifrão.
+  'financeiro-despesas': (
+    <>
+      <path d="M5 3.5h14V20l-2.3-1.3L14.3 20 12 18.7 9.7 20l-2.4-1.3L5 20Z" />
+      <path d="M14.5 8.5c-.5-.8-1.4-1.2-2.5-1.2-1.4 0-2.4.7-2.4 1.8 0 2.6 5 1.2 5 3.8 0 1.1-1.1 1.9-2.6 1.9-1.2 0-2.2-.5-2.7-1.4M12 6v10.2" />
     </>
   ),
   'financeiro-nova': (

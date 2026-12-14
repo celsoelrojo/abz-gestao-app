@@ -1,23 +1,25 @@
 import { useState, type FormEvent } from 'react'
 import { isoDate } from '../../lib/date'
 import { ehMercadoria } from './cmvHelpers'
-import { CONTA_CATEGORIAS } from './financeiroConstants'
+import { CATEGORIAS_COMPRA, CATEGORIAS_DESPESA, CONTA_CATEGORIAS, type TipoConta } from './financeiroConstants'
 import { contaFormError, formatBRL, parseValorBR } from './contaHelpers'
 import { atualizarConta, criarContas } from './useContasPagar'
 import type { ContaPagarRow } from '../../types/database'
 
 export function ContaFormModal({
+  tipo,
   conta,
   onClose,
   onSaved,
 }: {
+  tipo: TipoConta
   conta: ContaPagarRow | null
   onClose: () => void
   onSaved: () => Promise<void>
 }) {
   const [descricao, setDescricao] = useState(conta?.descricao ?? '')
   const [fornecedor, setFornecedor] = useState(conta?.fornecedor ?? '')
-  const [categoria, setCategoria] = useState(conta?.categoria ?? 'Outros')
+  const [categoria, setCategoria] = useState(conta?.categoria ?? (tipo === 'compras' ? 'Mercadoria – Outros insumos' : 'Outros'))
   const [valorTexto, setValorTexto] = useState(conta ? conta.valor.toFixed(2).replace('.', ',') : '')
   const [vencimento, setVencimento] = useState(conta?.vencimento ?? isoDate(new Date()))
   const [dataCompra, setDataCompra] = useState(conta?.data_compra ?? '')
@@ -29,8 +31,11 @@ export function ContaFormModal({
 
   const valor = parseValorBR(valorTexto)
   const repeticoesNum = repete ? Number(repeticoes) : 1
-  // Categoria antiga que saiu da lista continua selecionável ao editar.
-  const categorias = CONTA_CATEGORIAS.includes(categoria) ? CONTA_CATEGORIAS : [categoria, ...CONTA_CATEGORIAS]
+  // Conta nova só oferece as categorias da tela. Ao editar aparecem todas, para
+  // dar pra mover um lançamento errado de Compras para Despesas (e vice-versa).
+  const opcoes = conta ? CONTA_CATEGORIAS : tipo === 'compras' ? CATEGORIAS_COMPRA : CATEGORIAS_DESPESA
+  // Categoria antiga que saiu da lista continua selecionável.
+  const categorias = opcoes.includes(categoria) ? opcoes : [categoria, ...opcoes]
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -66,7 +71,7 @@ export function ContaFormModal({
     <div className="modal-overlay">
       <div className="modal modal-wide">
         <div className="modal-header">
-          <h3>{conta ? 'Editar conta' : 'Nova conta a pagar'}</h3>
+          <h3>{conta ? 'Editar conta' : tipo === 'compras' ? 'Nova compra' : 'Nova despesa'}</h3>
           <button className="modal-close" onClick={onClose}>
             ✕
           </button>

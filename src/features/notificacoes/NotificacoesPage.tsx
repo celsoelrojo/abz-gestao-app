@@ -195,7 +195,7 @@ function DestinoCard({ destino: d, onChange, onErro }: { destino: NotificacaoDes
     }
   }
 
-  const alternar = (campo: 'avisar_conclusoes' | 'avisar_pendencias' | 'avisar_requisicoes' | 'ativo') =>
+  const alternar = (campo: 'avisar_conclusoes' | 'avisar_pendencias' | 'avisar_requisicoes' | 'avisar_pagamentos' | 'ativo') =>
     rodar(() => atualizarDestino(d.id, { [campo]: !d[campo] }), 'Erro ao salvar.')
 
   const excluir = () =>
@@ -237,6 +237,11 @@ function DestinoCard({ destino: d, onChange, onErro }: { destino: NotificacaoDes
           <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             <input type="checkbox" checked={d.avisar_requisicoes} disabled={ocupado} onChange={() => alternar('avisar_requisicoes')} /> Requisições (nova e 5h)
           </label>
+          {d.setor === null && (
+            <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+              <input type="checkbox" checked={d.avisar_pagamentos} disabled={ocupado} onChange={() => alternar('avisar_pagamentos')} /> Pagamentos do dia (8h)
+            </label>
+          )}
         </div>
       )}
 

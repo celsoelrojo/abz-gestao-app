@@ -1,5 +1,5 @@
 // Edge Function: notificar-telegram
-// Manda os avisos do Checklist e das Requisições pros grupos/pessoas cadastrados em
+// Manda os avisos do Checklist, das Requisições e dos vencimentos do dia pros grupos/pessoas cadastrados em
 // notificacao_destinos (tela Notificações). Dois jeitos de chamar:
 //
 //   * Pelo banco (pg_net, migration 0053), com `Authorization: Bearer
@@ -29,6 +29,7 @@ import {
   esc,
   type TarefaDoDia,
 } from '../_shared/agenda.ts'
+import { mensagensPagamentos, type ContaAviso } from '../_shared/pagamentos.ts'
 import { mensagemNovaRequisicao, mensagensRequisicoesAbertas, type RequisicaoAviso } from '../_shared/requisicoes.ts'
 
 const corsHeaders = {
@@ -232,6 +233,29 @@ Deno.serve(async (req) => {
       .not('chat_id', 'is', null)
     const texto = [`⚠️ <b>${esc(aviso.titulo)}</b>`, aviso.detalhe ? esc(aviso.detalhe) : ''].filter(Boolean).join('\n')
     return json(await enviar(token, ((destinos ?? []) as Destino[]).map((d) => ({ ...d, texto }))))
+  }
+
+  // Vencimentos do dia: compras a prazo e despesas ainda não pagas. Dado
+  // financeiro, então só vai aos destinos de "todos os setores" que aceitam.
+  if (tipo === 'pagamentos') {
+    const hoje = dataEmBrasilia(new Date().toISOString())
+    const { data: contas, error } = await admin
+      .from('contas_pagar')
+      .select('descricao, fornecedor, categoria, valor, vencimento, parcela, parcelas, itens_nota')
+      .is('pago_em', null)
+      .lte('vencimento', hoje)
+      .order('vencimento')
+    if (error) return json({ error: 'Não foi possível ler as contas.' }, 500)
+    const textos = mensagensPagamentos(hoje, (contas ?? []) as ContaAviso[])
+    if (textos.length === 0) return json({ ok: true, enviadas: 0 })
+    const { data: destinos } = await admin
+      .from('notificacao_destinos')
+      .select('id, nome, setor, chat_id')
+      .eq('ativo', true)
+      .eq('avisar_pagamentos', true)
+      .is('setor', null)
+      .not('chat_id', 'is', null)
+    return json(await enviar(token, ((destinos ?? []) as Destino[]).flatMap((d) => textos.map((texto) => ({ ...d, texto })))))
   }
 
   if (tipo === 'pendencias') {

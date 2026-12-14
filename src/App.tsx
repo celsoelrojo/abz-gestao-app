@@ -174,13 +174,22 @@ export default function App() {
         }
       />
       <Route
-        path="/financeiro/contas-a-pagar"
+        path="/financeiro/compras"
         element={
           <ProtectedRoute>
-            <Shell>{isAdmin ? <FinanceiroPage /> : <Navigate to="/" replace />}</Shell>
+            <Shell>{isAdmin ? <FinanceiroPage key="compras" tipo="compras" /> : <Navigate to="/" replace />}</Shell>
           </ProtectedRoute>
         }
       />
+      <Route
+        path="/financeiro/despesas"
+        element={
+          <ProtectedRoute>
+            <Shell>{isAdmin ? <FinanceiroPage key="despesas" tipo="despesas" /> : <Navigate to="/" replace />}</Shell>
+          </ProtectedRoute>
+        }
+      />
+      <Route path="/financeiro/contas-a-pagar" element={<Navigate to="/financeiro/compras" replace />} />
       <Route
         path="/financeiro/cmv"
         element={

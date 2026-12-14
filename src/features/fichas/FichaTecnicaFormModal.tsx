@@ -240,7 +240,7 @@ export function FichaTecnicaFormModal({
           </div>
 
           <h4 className="section-label">Ingredientes e custos</h4>
-          <p className="field-hint">Produto comprado usa o custo da última compra; produto feito na casa usa o custo da ficha dele. Os dois se atualizam sozinhos. Informe as quantidades na unidade do produto.</p>
+          <p className="field-hint">O preço vem do cadastro do produto (ou da ficha dele, se for feito na casa) e se atualiza sozinho. Informe as quantidades na unidade do produto.</p>
           <CategoriaFiltroSelect {...filtroCategoria} style={{ maxWidth: 260 }} />
           <div className="manage-list">
             {ingredientes.map((ing) => {
@@ -248,7 +248,7 @@ export function FichaTecnicaFormModal({
               return (
                 <div className="manage-row" key={ing.id}>
                   <div className="manage-row-info" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
-                    <select value={ing.estoqueItemId} onChange={(e) => updateIngrediente(ing.id, { estoqueItemId: e.target.value })}>
+                    <select value={ing.estoqueItemId} onChange={(e) => updateIngrediente(ing.id, { estoqueItemId: e.target.value, qtdBase: null, precoBase: null })}>
                       <option value="">Produto...</option>
                       {comSelecionado(itensDaCategoria, estoqueItensDoSetor, ing.estoqueItemId).map((it) => (
                         <option key={it.id} value={it.id}>
@@ -279,23 +279,10 @@ export function FichaTecnicaFormModal({
                     </button>
                   </div>
                   <div className="manage-row-info" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8, marginTop: 6 }}>
-                    <input
-                      type="number"
-                      placeholder="Qtd base (embalagem)"
-                      value={ing.qtdBase ?? ''}
-                      onChange={(e) => updateIngrediente(ing.id, { qtdBase: e.target.value === '' ? null : Number(e.target.value) })}
-                    />
-                    <input
-                      type="number"
-                      placeholder="Preço base (R$)"
-                      value={ing.precoBase ?? ''}
-                      readOnly={custoDe.has(ing.estoqueItemId)}
-                      title={custoDe.has(ing.estoqueItemId) ? 'Preço atualizado sozinho' : undefined}
-                      onChange={(e) => updateIngrediente(ing.id, { precoBase: e.target.value === '' ? null : Number(e.target.value) })}
-                    />
                     <span className="task-meta">
-                      Custo unit.: R$ {calcIngredienteCustoUnitario(ing).toFixed(4)} · Total: R${' '}
-                      {calcIngredienteCustoTotal(ing).toFixed(2)}
+                      {ing.precoBase == null
+                        ? ing.estoqueItemId && 'Sem preço: informe no cadastro do produto.'
+                        : `Custo unit.: R$ ${calcIngredienteCustoUnitario(ing).toFixed(4)} · Total: R$ ${calcIngredienteCustoTotal(ing).toFixed(2)}`}
                     </span>
                   </div>
                 </div>

@@ -407,7 +407,7 @@ export function FichaProducaoFormModal({
           </div>
 
           <h4 className="section-label">Ingredientes</h4>
-          <p className="field-hint">Produto comprado usa o custo da última compra; produto feito na casa usa o custo da ficha dele. Os dois se atualizam sozinhos. Informe as quantidades na unidade do produto.</p>
+          <p className="field-hint">O preço vem do cadastro do produto (ou da ficha dele, se for feito na casa) e se atualiza sozinho. Informe as quantidades na unidade do produto.</p>
           <CategoriaFiltroSelect {...filtroCategoria} style={{ maxWidth: 260 }} />
           <div className="manage-list">
             {ingredientes.map((ing) => {
@@ -415,7 +415,7 @@ export function FichaProducaoFormModal({
               return (
                 <div className="manage-row" key={ing.id}>
                   <div className="manage-row-info" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
-                    <select value={ing.estoqueItemId} onChange={(e) => updateIngrediente(ing.id, { estoqueItemId: e.target.value })}>
+                    <select value={ing.estoqueItemId} onChange={(e) => updateIngrediente(ing.id, { estoqueItemId: e.target.value, custoUnitario: null })}>
                       <option value="">Produto...</option>
                       {comSelecionado(itensDaCategoria, estoqueItensDoSetor, ing.estoqueItemId).map((it) => (
                         <option key={it.id} value={it.id}>
@@ -431,14 +431,6 @@ export function FichaProducaoFormModal({
                     />
                     <input
                       type="number"
-                      placeholder={item ? `Custo unitário (R$/${item.unidade})` : 'Custo unitário (R$)'}
-                      value={ing.custoUnitario ?? ''}
-                      readOnly={custoDe.has(ing.estoqueItemId)}
-                      title={custoDe.has(ing.estoqueItemId) ? 'Custo atualizado sozinho' : undefined}
-                      onChange={(e) => updateIngrediente(ing.id, { custoUnitario: e.target.value === '' ? null : Number(e.target.value) })}
-                    />
-                    <input
-                      type="number"
                       min="0"
                       max="100"
                       placeholder="% de perda"
@@ -446,7 +438,11 @@ export function FichaProducaoFormModal({
                       onChange={(e) => updateIngrediente(ing.id, { percentualPerda: e.target.value === '' ? null : Number(e.target.value) })}
                     />
                   </div>
-                  <span className="task-meta">Custo total: R$ {calcProducaoIngredienteCustoTotal(ing).toFixed(2)}</span>
+                  <span className="task-meta">
+                    {ing.custoUnitario == null
+                      ? ing.estoqueItemId && 'Sem preço: informe no cadastro do produto.'
+                      : `R$ ${ing.custoUnitario.toFixed(2)}${item ? `/${item.unidade.toLowerCase()}` : ''} · Custo total: R$ ${calcProducaoIngredienteCustoTotal(ing).toFixed(2)}`}
+                  </span>
                   <div className="manage-row-actions">
                     <button type="button" className="icon-btn danger" onClick={() => setIngredientes((prev) => prev.filter((i) => i.id !== ing.id))}>
                       🗑

@@ -1,6 +1,8 @@
 import { SetoresExtrasField } from './SetoresExtrasField'
 import { useMemo, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { PrecoProdutoField } from './PrecoProdutoField'
+import { usePrecoProduto } from './usePrecoProduto'
 import {
   ESTOQUE_CONDICOES_ARMAZENAMENTO,
   ESTOQUE_TIPOS_PRODUTO,
@@ -60,6 +62,7 @@ export function EditarProdutoModal({ item, onClose, onSaved }: { item: EstoqueIt
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
+  const preco = usePrecoProduto(item.id)
   const { data: taxonomias } = useTaxonomias('estoque')
   const isRemanufaturado = tipoProduto === 'Remanufaturado'
   const { data: fichasProducao } = useFichasProducaoOptions(isRemanufaturado ? setor : null)
@@ -146,6 +149,7 @@ export function EditarProdutoModal({ item, onClose, onSaved }: { item: EstoqueIt
         fichaProducaoId: isRemanufaturado && fichaProducaoId ? fichaProducaoId : null,
         setoresExtras,
       })
+      if (!isRemanufaturado) await preco.salvar(item.id)
       await queryClient.invalidateQueries({ queryKey: ESTOQUE_ITENS_KEY })
       onSaved()
     } catch (err) {
@@ -240,6 +244,8 @@ export function EditarProdutoModal({ item, onClose, onSaved }: { item: EstoqueIt
             unidadesPorEmbalagem={unidadesPorEmbalagem}
             onUnidadesPorEmbalagem={setUnidadesPorEmbalagem}
           />
+
+          {!isRemanufaturado && <PrecoProdutoField preco={preco} unidade={unidade} />}
 
           <div className="field">
             <label>Condição de armazenamento *</label>

@@ -39,6 +39,8 @@ import type {
   EstoqueUnidade,
   UnidadeValidade,
 } from '../../types/database'
+import { PrecoProdutoField } from './PrecoProdutoField'
+import { usePrecoProduto } from './usePrecoProduto'
 import { CategoriaFiltroSelect } from './CategoriaFiltroSelect'
 import { useFiltroCategoria } from './useFiltroCategoria'
 
@@ -80,6 +82,7 @@ export function EstoqueCadastrarProdutoTab() {
   const [success, setSuccess] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
+  const preco = usePrecoProduto(null)
   const { data: itens } = useEstoqueItens()
   const { data: taxonomias } = useTaxonomias('estoque')
   const isRemanufaturado = tipoProduto === 'Remanufaturado'
@@ -174,7 +177,7 @@ export function EstoqueCadastrarProdutoTab() {
     const temVolumeProprio = ESTOQUE_UNIDADES_COM_VOLUME_PROPRIO.includes(unidade)
     const temEmbalagem = ESTOQUE_UNIDADES_EMBALAGEM.includes(unidade)
     try {
-      await criarProdutoEstoque({
+      const criado = await criarProdutoEstoque({
         categoria: setor,
         title: nome,
         tipoProduto,
@@ -191,8 +194,16 @@ export function EstoqueCadastrarProdutoTab() {
         fichaProducaoId: isRemanufaturado && fichaProducaoId ? fichaProducaoId : null,
         setoresExtras,
       })
+      // O produto já existe neste ponto: falha no preço não pode parecer falha no cadastro.
+      let avisoPreco = ''
+      if (!isRemanufaturado) {
+        await preco.salvar(criado.id).catch(() => {
+          avisoPreco = ' O preço não foi salvo; informe em Ver / editar produtos.'
+        })
+      }
+      preco.limpar()
       await queryClient.invalidateQueries({ queryKey: ESTOQUE_ITENS_KEY })
-      setSuccess(`Produto "${nome.trim()}" cadastrado.`)
+      setSuccess(`Produto "${nome.trim()}" cadastrado.${avisoPreco}`)
       setNome('')
       setMarca('')
       setCategoria('')
@@ -372,6 +383,8 @@ export function EstoqueCadastrarProdutoTab() {
           unidadesPorEmbalagem={unidadesPorEmbalagem}
           onUnidadesPorEmbalagem={setUnidadesPorEmbalagem}
         />
+
+        {!isRemanufaturado && <PrecoProdutoField preco={preco} unidade={unidade} />}
 
         <div className="field">
           <label>Condição de armazenamento *</label>

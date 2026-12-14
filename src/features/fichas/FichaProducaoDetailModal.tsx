@@ -1,3 +1,4 @@
+import { textoQuantidade } from '../estoque/subUnidade'
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEstoqueItens } from '../estoque/useEstoque'
@@ -93,7 +94,7 @@ function FichaInfo({ ficha, estoqueItens }: { ficha: FichaProducaoRow; estoqueIt
               <div className="manage-row-info">
                 <strong>{item?.title ?? '(produto não encontrado)'}</strong>
                 <span>
-                  Qtd: {ing.quantidade ?? '—'} {item?.unidade ?? ''} · Custo: R$ {calcProducaoIngredienteCustoTotal(ing).toFixed(2)}
+                  Qtd: {textoQuantidade(ing.quantidade, item)} · Custo: R$ {calcProducaoIngredienteCustoTotal(ing).toFixed(2)}
                   {ing.percentualPerda != null ? ` · Perda: ${ing.percentualPerda}%` : ''}
                 </span>
               </div>

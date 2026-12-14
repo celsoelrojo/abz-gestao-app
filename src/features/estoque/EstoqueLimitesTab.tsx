@@ -1,3 +1,4 @@
+import { CampoQuantidade } from './CampoQuantidade'
 import { itemNoSetor, itemVisivelPara } from './setoresProduto'
 import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -106,15 +107,15 @@ function LimitesRow({ item }: { item: EstoqueItemRow }) {
       <div className="field-row" style={{ flex: 2 }}>
         <div className="field">
           <label>Mínimo</label>
-          <input type="number" min="0" step="any" value={min} onChange={(e) => setMin(e.target.value)} />
+          <CampoQuantidade unidade={item.unidade} valor={min} onValor={setMin} min="0" step="any" />
         </div>
         <div className="field">
           <label>Médio</label>
-          <input type="number" min="0" step="any" value={medio} onChange={(e) => setMedio(e.target.value)} />
+          <CampoQuantidade unidade={item.unidade} valor={medio} onValor={setMedio} min="0" step="any" />
         </div>
         <div className="field">
           <label>Máximo</label>
-          <input type="number" min="0" step="any" value={max} onChange={(e) => setMax(e.target.value)} />
+          <CampoQuantidade unidade={item.unidade} valor={max} onValor={setMax} min="0" step="any" />
         </div>
         <div className="field">
           <label style={{ visibility: 'hidden' }}>Salvar</label>

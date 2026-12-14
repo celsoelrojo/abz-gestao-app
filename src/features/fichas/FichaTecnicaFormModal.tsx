@@ -1,3 +1,4 @@
+import { CampoQuantidade } from '../estoque/CampoQuantidade'
 import { itemNoSetor } from '../estoque/setoresProduto'
 import { useMemo, useState, type FormEvent } from 'react'
 import { useAuthStore } from '../../store/authStore'
@@ -256,17 +257,13 @@ export function FichaTecnicaFormModal({
                         </option>
                       ))}
                     </select>
-                    <input
-                      type="number"
+                    <CampoQuantidade produto={item} valor={ing.qtdBruta == null ? '' : String(ing.qtdBruta)} onValor={(v) => updateIngrediente(ing.id, { qtdBruta: v === '' ? null : Number(v) })}
                       placeholder={item ? `Qtd bruta (${item.unidade})` : 'Qtd bruta'}
-                      value={ing.qtdBruta ?? ''}
-                      onChange={(e) => updateIngrediente(ing.id, { qtdBruta: e.target.value === '' ? null : Number(e.target.value) })}
+
                     />
-                    <input
-                      type="number"
+                    <CampoQuantidade produto={item} valor={ing.qtdLiquida == null ? '' : String(ing.qtdLiquida)} onValor={(v) => updateIngrediente(ing.id, { qtdLiquida: v === '' ? null : Number(v) })}
                       placeholder="Qtd líquida"
-                      value={ing.qtdLiquida ?? ''}
-                      onChange={(e) => updateIngrediente(ing.id, { qtdLiquida: e.target.value === '' ? null : Number(e.target.value) })}
+
                     />
                     <input
                       type="number"

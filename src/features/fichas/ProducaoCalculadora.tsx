@@ -1,3 +1,4 @@
+import { opcoesDeQuantidade, usaConteudo } from '../estoque/subUnidade'
 import { useMemo, useState } from 'react'
 import type { EstoqueItemRow, ProducaoIngrediente } from '../../types/database'
 
@@ -36,11 +37,13 @@ export function ProducaoCalculadora({
     }
     const linhasIngredientes: LinhaCalculadora[] = ingredientes.map((ing) => {
       const item = itemPorId.get(ing.estoqueItemId)
+      // Produto em garrafa/pacote com conteúdo cadastrado aparece em ml ou g.
+      const menor = usaConteudo(item) ? opcoesDeQuantidade(item)[1] : null
       return {
         id: ing.id,
         label: item?.title ?? '(produto não encontrado)',
-        unidade: item?.unidade ?? '',
-        original: Number(ing.quantidade) || 0,
+        unidade: menor?.rotulo ?? item?.unidade ?? '',
+        original: (Number(ing.quantidade) || 0) / (menor?.fator ?? 1),
       }
     })
     return [linhaRendimento, ...linhasIngredientes]

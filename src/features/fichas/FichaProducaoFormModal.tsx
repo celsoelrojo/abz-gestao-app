@@ -1,3 +1,4 @@
+import { CampoQuantidade } from '../estoque/CampoQuantidade'
 import { itemNoSetor } from '../estoque/setoresProduto'
 import { useMemo, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -423,11 +424,9 @@ export function FichaProducaoFormModal({
                         </option>
                       ))}
                     </select>
-                    <input
-                      type="number"
+                    <CampoQuantidade produto={item} valor={ing.quantidade == null ? '' : String(ing.quantidade)} onValor={(v) => updateIngrediente(ing.id, { quantidade: v === '' ? null : Number(v) })}
                       placeholder={item ? `Quantidade (${item.unidade})` : 'Quantidade'}
-                      value={ing.quantidade ?? ''}
-                      onChange={(e) => updateIngrediente(ing.id, { quantidade: e.target.value === '' ? null : Number(e.target.value) })}
+
                     />
                     <input
                       type="number"
@@ -526,7 +525,7 @@ export function FichaProducaoFormModal({
           <div className="field-row">
             <div className="field">
               <label>Rendimento</label>
-              <input type="number" min="0" value={qtdLotePadrao} onChange={(e) => setQtdLotePadrao(e.target.value)} />
+              <CampoQuantidade unidade={unidadeEstoqueDoRendimento(unidadeRendimento)} valor={qtdLotePadrao} onValor={setQtdLotePadrao} min="0" />
             </div>
             <div className="field">
               <label style={{ visibility: 'hidden' }}>Unidade do rendimento</label>

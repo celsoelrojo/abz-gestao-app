@@ -1,3 +1,4 @@
+import { CampoQuantidade } from './CampoQuantidade'
 import { itemNoSetor } from './setoresProduto'
 import { useMemo, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -168,12 +169,10 @@ export function EstoqueRetiradaTab() {
         {item && podeMexerEmUnidadesSoltas(item) && <ModoQuantidadeEmbalagem item={item} modo={modo} onChange={setModo} />}
         <div className="field">
           <label>{soltasAtivo ? 'Unidades soltas retiradas *' : `Quantidade retirada * ${item ? `(${item.unidade})` : ''}`}</label>
-          <input
-            type="number"
+          <CampoQuantidade unidade={soltasAtivo ? 'Unidade' : item?.unidade} valor={quantidade} onValor={setQuantidade}
             min={soltasAtivo || inteiro ? 1 : 0.001}
             step={soltasAtivo || inteiro ? 1 : 'any'}
-            value={quantidade}
-            onChange={(e) => setQuantidade(e.target.value)}
+
             required
           />
           {item && quantidade && (

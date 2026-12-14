@@ -1,3 +1,4 @@
+import { CampoQuantidade } from './CampoQuantidade'
 import { itemNoSetor } from './setoresProduto'
 import { useMemo, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -162,12 +163,10 @@ export function EstoqueEntradaTab({ onIrParaCadastro }: { onIrParaCadastro?: () 
         <div className="field-row">
           <div className="field">
             <label>{soltasAtivo ? 'Unidades soltas *' : 'Quantidade *'}</label>
-            <input
-              type="number"
+            <CampoQuantidade unidade={soltasAtivo ? 'Unidade' : produtoSelecionado?.unidade} valor={quantidade} onValor={setQuantidade}
               min={soltasAtivo || inteiro ? 1 : 0.001}
               step={soltasAtivo || inteiro ? 1 : 'any'}
-              value={quantidade}
-              onChange={(e) => setQuantidade(e.target.value)}
+
               required
             />
             {produtoSelecionado && rotuloSaldoEmbalagem(produtoSelecionado) && (

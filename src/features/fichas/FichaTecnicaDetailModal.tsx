@@ -1,3 +1,4 @@
+import { textoQuantidade } from '../estoque/subUnidade'
 import { useEffect, useState } from 'react'
 import { useEstoqueItens } from '../estoque/useEstoque'
 import { calcFichaCustos, calcIngredienteCustoTotal, calcIngredienteCustoUnitario } from './fichaHelpers'
@@ -55,7 +56,7 @@ export function FichaTecnicaDetailModal({ ficha, onClose }: { ficha: FichaLike; 
                   <div className="manage-row-info">
                     <strong>{item?.title ?? '(produto não encontrado)'}</strong>
                     <span>
-                      Bruta: {ing.qtdBruta ?? '—'} {item?.unidade ?? ''} · Líquida: {ing.qtdLiquida ?? '—'} · Fator correção:{' '}
+                      Bruta: {textoQuantidade(ing.qtdBruta, item)} · Líquida: {textoQuantidade(ing.qtdLiquida, item)} · Fator correção:{' '}
                       {ing.fatorCorrecao ?? '—'}
                       {temCusto && 'qtdBase' in ing && (
                         <>

@@ -1,3 +1,5 @@
+import { CampoQuantidade } from '../estoque/CampoQuantidade'
+import { usaConteudo } from '../estoque/subUnidade'
 import { useMemo, useState, type FormEvent } from 'react'
 import { calcularProducaoEscalada } from '../fichas/fichaHelpers'
 import type { EstoqueItemRow, FichaProducaoRow } from '../../types/database'
@@ -44,7 +46,7 @@ export function ProducaoConclusaoModal({
       Object.fromEntries(
         ficha.ingredientes.map((ing) => {
           const qtd = escalado?.quantidades[ing.id] ?? ing.quantidade ?? 0
-          return [ing.id, qtd > 0 ? String(Math.round(qtd * 1000) / 1000) : '']
+          return [ing.id, qtd > 0 ? String(Number(qtd.toFixed(8))) : '']
         }),
       ),
     )
@@ -113,16 +115,16 @@ export function ProducaoConclusaoModal({
                   <div className="manage-row" key={ing.id}>
                     <div className="manage-row-info">
                       <strong>{item?.title ?? '(produto não encontrado)'}</strong>
-                      {item?.unidade && <span>{item.unidade}</span>}
+                      {item?.unidade && !usaConteudo(item) && <span>{item.unidade}</span>}
                     </div>
                     <div className="manage-row-actions">
-                      <input
-                        type="number"
+                      <CampoQuantidade
+                        produto={item}
+                        valor={quantidades[ing.id] ?? ''}
+                        onValor={(v) => setQuantidades((prev) => ({ ...prev, [ing.id]: v }))}
                         step="any"
                         min={0}
                         style={{ width: 100 }}
-                        value={quantidades[ing.id] ?? ''}
-                        onChange={(e) => setQuantidades((prev) => ({ ...prev, [ing.id]: e.target.value }))}
                       />
                     </div>
                   </div>

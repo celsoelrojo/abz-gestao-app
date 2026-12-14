@@ -1,3 +1,4 @@
+import { CampoQuantidade } from './CampoQuantidade'
 import { rotuloSetores } from './setoresProduto'
 import { useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -224,13 +225,11 @@ function AjustarQuantidadeModal({
           <p className="field-hint">Saldo atual: {estoqueQuantidadeLabel(item.quantidade, item.unidade)}</p>
           <div className="field">
             <label>Nova quantidade * ({item.unidade})</label>
-            <input
-              type="number"
+            <CampoQuantidade unidade={item.unidade} valor={novaQuantidade} onValor={setNovaQuantidade}
               min="0"
               step={inteiro ? 1 : 'any'}
               autoFocus
-              value={novaQuantidade}
-              onChange={(e) => setNovaQuantidade(e.target.value)}
+
               required
             />
             {novaQuantidade.trim() !== '' && !isNaN(diferenca) && diferenca !== 0 && (

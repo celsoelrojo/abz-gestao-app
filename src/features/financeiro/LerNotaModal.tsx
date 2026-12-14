@@ -38,6 +38,7 @@ import {
 } from './useNotaFiscal'
 import { formatCusto, formatQuantidade } from './cmvHelpers'
 import { ProdutoNotaPicker } from './ProdutoNotaPicker'
+import { NovoProdutoNotaModal } from './NovoProdutoNotaModal'
 import type { ContaPagarRow, EstoqueItemRow } from '../../types/database'
 
 interface LinhaItem {
@@ -118,6 +119,7 @@ export function LerNotaModal({
   )
 
   const [escolhendo, setEscolhendo] = useState<number | null>(null)
+  const [cadastrando, setCadastrando] = useState<number | null>(null)
 
   const produtos = useMemo(() => (estoque ?? []).map((i) => ({ id: i.id, title: i.title, marca: i.marca })), [estoque])
   const porId = useMemo(() => new Map((estoque ?? []).map((i) => [i.id, i] as const)), [estoque])
@@ -556,6 +558,11 @@ export function LerNotaModal({
                       <button type="button" className="btn btn-ghost" onClick={() => setEscolhendo(i)}>
                         {prod ? 'Trocar produto' : 'Vincular produto'}
                       </button>
+                      {(!prod || l.origem === 'sugerido') && (
+                        <button type="button" className="btn btn-ghost" onClick={() => setCadastrando(i)}>
+                          + Adicionar produto no estoque
+                        </button>
+                      )}
                     </div>
 
                     {sugestoes.length > 0 && (
@@ -629,6 +636,17 @@ export function LerNotaModal({
         )}
       </div>
     </div>
+    {cadastrando !== null && linhas[cadastrando] && (
+      <NovoProdutoNotaModal
+        nomeInicial={linhas[cadastrando].descricao}
+        unidadeInicial={unidadeDoProdutoNovo(linhas[cadastrando].unidade, linhas[cadastrando].quantidade)}
+        onCriado={(p) => {
+          escolherProduto(cadastrando, p)
+          setCadastrando(null)
+        }}
+        onClose={() => setCadastrando(null)}
+      />
+    )}
     {linhaEscolhendo && (
       <ProdutoNotaPicker
         descricaoNota={linhaEscolhendo.descricao}

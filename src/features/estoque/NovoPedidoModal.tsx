@@ -1,25 +1,15 @@
-import { itemNoSetor } from './setoresProduto'
 import { useMemo, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { isFullAdmin, useAuthStore } from '../../store/authStore'
-import { confirmar } from '../../store/confirmStore'
 import { isoDate } from '../../lib/date'
+import { explicarErro } from '../financeiro/explicarErro'
+import { CategoriaFiltroSelect } from './CategoriaFiltroSelect'
 import { ESTOQUE_CATEGORIAS } from './estoqueConstants'
 import { nomeComMarca, ordenarPorTitulo } from './estoqueHelpers'
+import { itemNoSetor } from './setoresProduto'
 import { useEstoqueItens } from './useEstoque'
-import {
-  PEDIDOS_COMPRA_KEY,
-  criarPedidoCompra,
-  espelhoUrl,
-  excluirPedidoCompra,
-  uploadEspelho,
-  usePedidoCompraItens,
-  usePedidosCompra,
-  type NovoPedidoItem,
-} from './usePedidosCompra'
-import type { EstoqueCategoria, EstoqueItemRow, PedidoCompraRow } from '../../types/database'
-import { CategoriaFiltroSelect } from './CategoriaFiltroSelect'
 import { useFiltroCategoria } from './useFiltroCategoria'
+import { PEDIDOS_COMPRA_KEY, criarPedidoCompra, uploadEspelho, type NovoPedidoItem } from './usePedidosCompra'
+import type { EstoqueCategoria, EstoqueItemRow } from '../../types/database'
 
 interface LinhaForm {
   id: string
@@ -32,21 +22,33 @@ function novaLinha(setor: EstoqueCategoria): LinhaForm {
   return { id: crypto.randomUUID(), setor, produtoTexto: '', quantidade: '' }
 }
 
-export function PedidosCompraTab() {
-  const profile = useAuthStore((s) => s.profile)
-  const admin = isFullAdmin(profile)
+// Pedido feito direto, sem passar por cotação. Vai para "Receber Mercadoria".
+// Só Administrador e Gestor Geral. `iniciais` = itens já marcados na Lista.
+export function NovoPedidoModal({
+  iniciais,
+  onClose,
+}: {
+  iniciais: { item: EstoqueItemRow; quantidade: number | null }[]
+  onClose: () => void
+}) {
   const queryClient = useQueryClient()
   const { data: itens } = useEstoqueItens()
-  const { data: pedidos, isLoading } = usePedidosCompra()
 
   const [fornecedor, setFornecedor] = useState('')
   const [dataEntrega, setDataEntrega] = useState(isoDate(new Date()))
   const [horaEntrega, setHoraEntrega] = useState('')
   const [espelhoFile, setEspelhoFile] = useState<File | null>(null)
   const [observacoes, setObservacoes] = useState('')
-  const [linhas, setLinhas] = useState<LinhaForm[]>([novaLinha('Bar')])
+  const [linhas, setLinhas] = useState<LinhaForm[]>(() =>
+    iniciais.length === 0
+      ? [novaLinha('Bar')]
+      : iniciais.map(({ item, quantidade }) => ({
+          ...novaLinha(item.categoria),
+          produtoTexto: nomeComMarca(item),
+          quantidade: quantidade ? String(quantidade) : '',
+        })),
+  )
   const [error, setError] = useState<string | null>(null)
-  const [success, setSuccess] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
   const todosItens = useMemo(() => itens ?? [], [itens])
@@ -84,11 +86,9 @@ export function PedidosCompraTab() {
     e.preventDefault()
     if (!isValid) return
     setError(null)
-    setSuccess(null)
     setSubmitting(true)
     try {
-      let espelhoPath: string | null = null
-      if (espelhoFile) espelhoPath = await uploadEspelho(espelhoFile)
+      const espelhoPath = espelhoFile ? await uploadEspelho(espelhoFile) : null
       await criarPedidoCompra({
         fornecedor,
         dataEntrega,
@@ -98,28 +98,24 @@ export function PedidosCompraTab() {
         itens: linhasValidas,
       })
       await queryClient.invalidateQueries({ queryKey: PEDIDOS_COMPRA_KEY })
-      setSuccess(`Pedido para "${fornecedor.trim()}" registrado.`)
-      setFornecedor('')
-      setHoraEntrega('')
-      setEspelhoFile(null)
-      setObservacoes('')
-      setLinhas([novaLinha('Bar')])
+      onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erro ao registrar pedido.')
+      setError(explicarErro(err, 'Não foi possível registrar o pedido'))
     } finally {
       setSubmitting(false)
     }
   }
 
-  if (!admin) return <div className="empty-state">Só o Administrador registra pedidos de compra.</div>
-
   return (
-    <div>
-      <h3 className="page-title" style={{ marginBottom: 16 }}>
-        Pedidos de Compra
-      </h3>
-
-      <form className="modal-body" onSubmit={handleSubmit} style={{ maxWidth: 640, marginBottom: 32 }}>
+    <div className="modal-overlay">
+      <div className="modal modal-wide">
+        <div className="modal-header">
+          <h3>Novo pedido sem cotação</h3>
+          <button className="modal-close" onClick={onClose}>
+            ✕
+          </button>
+        </div>
+        <form className="modal-body" onSubmit={handleSubmit}>
         <div className="field-row">
           <div className="field" style={{ flex: 2 }}>
             <label>Fornecedor *</label>
@@ -207,8 +203,8 @@ export function PedidosCompraTab() {
         </button>
 
         <div className="field" style={{ marginTop: 12 }}>
-          <label>Espelho (imagem do pedido do fornecedor)</label>
-          <input type="file" accept="image/*" onChange={(e) => setEspelhoFile(e.target.files?.[0] ?? null)} />
+          <label>Espelho (foto ou PDF, se já tiver)</label>
+          <input type="file" accept="image/*,application/pdf" onChange={(e) => setEspelhoFile(e.target.files?.[0] ?? null)} />
         </div>
 
         <div className="field">
@@ -217,99 +213,16 @@ export function PedidosCompraTab() {
         </div>
 
         {error && <p className="login-error">{error}</p>}
-        {success && <p className="form-success">{success}</p>}
-        <button type="submit" className="btn btn-primary" disabled={!isValid || submitting}>
-          {submitting ? 'Registrando...' : 'Registrar pedido'}
-        </button>
-      </form>
-
-      <h4 className="section-label">Pedidos registrados</h4>
-      {isLoading && <div className="empty-state">Carregando…</div>}
-      <div className="manage-list">
-        {(pedidos ?? []).length === 0 && <div className="empty-state">Nenhum pedido registrado ainda.</div>}
-        {(pedidos ?? []).map((p) => (
-          <PedidoRow key={p.id} pedido={p} onExcluido={() => queryClient.invalidateQueries({ queryKey: PEDIDOS_COMPRA_KEY })} />
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function PedidoRow({ pedido, onExcluido }: { pedido: PedidoCompraRow; onExcluido: () => void }) {
-  const [aberto, setAberto] = useState(false)
-  const [excluindo, setExcluindo] = useState(false)
-  const { data: itens } = usePedidoCompraItens(aberto ? pedido.id : undefined)
-
-  async function verEspelho() {
-    if (!pedido.espelho_url) return
-    const url = await espelhoUrl(pedido.espelho_url)
-    window.open(url, '_blank', 'noreferrer')
-  }
-
-  async function handleExcluir() {
-    if (!(await confirmar(`Excluir o pedido para "${pedido.fornecedor}"? Esta ação não pode ser desfeita.`))) return
-    setExcluindo(true)
-    try {
-      await excluirPedidoCompra(pedido.id)
-      onExcluido()
-    } catch (err) {
-      window.alert(err instanceof Error ? err.message : 'Erro ao excluir pedido.')
-    } finally {
-      setExcluindo(false)
-    }
-  }
-
-  return (
-    <div className="manage-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-        <div className="manage-row-info" style={{ cursor: 'pointer' }} onClick={() => setAberto((v) => !v)}>
-          <strong>{pedido.fornecedor}</strong>
-          <span>
-            Entrega {new Date(`${pedido.data_entrega}T00:00:00`).toLocaleDateString('pt-BR')}
-            {pedido.hora_entrega ? ` às ${pedido.hora_entrega.slice(0, 5)}` : ''}
-          </span>
-          <div className="account-badges">
-            <span className={`badge-status ${pedido.status === 'recebido' ? 'badge-status-ativa' : 'badge-status-pendente'}`}>
-              {pedido.status === 'recebido' ? 'Recebido' : 'Aguardando recebimento'}
-            </span>
+          <div className="modal-footer">
+            <button type="button" className="btn btn-ghost" onClick={onClose}>
+              Cancelar
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={!isValid || submitting}>
+              {submitting ? 'Registrando...' : 'Registrar pedido'}
+            </button>
           </div>
-        </div>
-        <div className="manage-row-actions">
-          {pedido.espelho_url && (
-            <button className="icon-btn" title="Ver espelho" onClick={verEspelho}>
-              🖼
-            </button>
-          )}
-          {pedido.status === 'aberto' && (
-            <button className="icon-btn danger" title="Excluir" disabled={excluindo} onClick={handleExcluir}>
-              🗑
-            </button>
-          )}
-        </div>
+        </form>
       </div>
-      {aberto && (
-        <div className="manage-list" style={{ marginTop: 4 }}>
-          {(itens ?? []).map((it) => (
-            <div className="manage-row" key={it.id}>
-              <div className="manage-row-info">
-                <strong>
-                  {it.produto} <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}>· {it.categoria}</span>
-                </strong>
-                <span>
-                  Pedido: {it.quantidade} {it.unidade}
-                  {it.recebido
-                    ? ` · Recebido: ${it.quantidade_recebida ?? it.quantidade} ${it.unidade}`
-                    : pedido.status === 'recebido'
-                      ? ' · não recebido'
-                      : ''}
-                  {it.observacao ? ` · ${it.observacao}` : ''}
-                </span>
-              </div>
-            </div>
-          ))}
-          {pedido.observacoes && <p className="field-hint">Obs.: {pedido.observacoes}</p>}
-        </div>
-      )}
     </div>
   )
 }

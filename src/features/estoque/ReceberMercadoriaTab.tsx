@@ -1,12 +1,16 @@
 import { useMemo, useState } from 'react'
 import { confirmar } from '../../store/confirmStore'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { isFullAdmin, useAuthStore } from '../../store/authStore'
+import { explicarErro } from '../financeiro/explicarErro'
 import { ESTOQUE_ITENS_KEY, ESTOQUE_MOVIMENTOS_KEY } from './useEstoque'
 import {
   PEDIDOS_COMPRA_KEY,
   PEDIDO_COMPRA_ITENS_KEY,
+  anexarEspelho,
   conferirItem,
   espelhoUrl,
+  excluirPedidoCompra,
   finalizarRecebimento,
   usePedidoCompraItens,
   usePedidosCompra,
@@ -14,6 +18,8 @@ import {
 import type { PedidoCompraItemRow, PedidoCompraRow } from '../../types/database'
 
 export function ReceberMercadoriaTab() {
+  const queryClient = useQueryClient()
+  const admin = isFullAdmin(useAuthStore((s) => s.profile))
   const { data: pedidos, isLoading } = usePedidosCompra()
   const [conferindo, setConferindo] = useState<PedidoCompraRow | null>(null)
 
@@ -24,6 +30,19 @@ export function ReceberMercadoriaTab() {
         .sort((a, b) => a.data_entrega.localeCompare(b.data_entrega)),
     [pedidos],
   )
+
+  // Os últimos recebidos, para rever o espelho.
+  const recebidos = (pedidos ?? []).filter((p) => p.status === 'recebido').slice(0, 20)
+
+  async function excluir(p: PedidoCompraRow) {
+    if (!(await confirmar(`Cancelar o pedido de "${p.fornecedor}"? Ele sai da lista sem entrar no estoque.`))) return
+    try {
+      await excluirPedidoCompra(p.id)
+      await queryClient.invalidateQueries({ queryKey: PEDIDOS_COMPRA_KEY })
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Não foi possível cancelar o pedido.')
+    }
+  }
 
   if (conferindo) {
     return <ConferenciaView pedido={conferindo} onVoltar={() => setConferindo(null)} />
@@ -41,26 +60,53 @@ export function ReceberMercadoriaTab() {
       <div className="manage-list">
         {abertos.length === 0 && <div className="empty-state">Nenhum pedido aguardando recebimento.</div>}
         {abertos.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            className="manage-row"
-            style={{ width: '100%', textAlign: 'left', cursor: 'pointer', font: 'inherit' }}
-            onClick={() => setConferindo(p)}
-          >
+          <div key={p.id} className="manage-row">
             <div className="manage-row-info">
               <strong>{p.fornecedor}</strong>
               <span>
                 Entrega {new Date(`${p.data_entrega}T00:00:00`).toLocaleDateString('pt-BR')}
                 {p.hora_entrega ? ` às ${p.hora_entrega.slice(0, 5)}` : ''}
+                {p.espelho_url ? ' · espelho anexado' : ''}
               </span>
             </div>
             <div className="manage-row-actions">
-              <span className="badge-status badge-status-pendente">Conferir →</span>
+              <button type="button" className="btn btn-primary" onClick={() => setConferindo(p)}>
+                Conferir
+              </button>
+              {admin && (
+                <button type="button" className="icon-btn danger" title="Cancelar pedido" onClick={() => excluir(p)}>
+                  🗑
+                </button>
+              )}
             </div>
-          </button>
+          </div>
         ))}
       </div>
+
+      {recebidos.length > 0 && (
+        <>
+          <h4 className="section-label" style={{ marginTop: 24 }}>
+            Já recebidos
+          </h4>
+          <div className="manage-list">
+            {recebidos.map((p) => (
+              <div key={p.id} className="manage-row">
+                <div className="manage-row-info">
+                  <strong>{p.fornecedor}</strong>
+                  <span>Entrega {new Date(`${p.data_entrega}T00:00:00`).toLocaleDateString('pt-BR')}</span>
+                </div>
+                {p.espelho_url && (
+                  <div className="manage-row-actions">
+                    <button type="button" className="btn btn-ghost" onClick={() => void abrirEspelho(p.espelho_url!)}>
+                      Ver espelho
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   )
 }
@@ -71,10 +117,27 @@ function ConferenciaView({ pedido, onVoltar }: { pedido: PedidoCompraRow; onVolt
   const [finalizando, setFinalizando] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  async function verEspelho() {
-    if (!pedido.espelho_url) return
-    const url = await espelhoUrl(pedido.espelho_url)
-    window.open(url, '_blank', 'noreferrer')
+  const [espelho, setEspelho] = useState(pedido.espelho_url)
+  const [enviando, setEnviando] = useState(false)
+  const { data: urlEspelho } = useQuery({
+    queryKey: ['espelho', espelho],
+    enabled: !!espelho,
+    staleTime: 4 * 60 * 1000,
+    queryFn: () => espelhoUrl(espelho as string),
+  })
+
+  async function anexar(file: File | undefined) {
+    if (!file) return
+    setError(null)
+    setEnviando(true)
+    try {
+      setEspelho(await anexarEspelho(pedido.id, file))
+      await queryClient.invalidateQueries({ queryKey: PEDIDOS_COMPRA_KEY })
+    } catch (err) {
+      setError(explicarErro(err, 'Não foi possível anexar o espelho'))
+    } finally {
+      setEnviando(false)
+    }
   }
 
   async function handleFinalizar() {
@@ -115,13 +178,22 @@ function ConferenciaView({ pedido, onVoltar }: { pedido: PedidoCompraRow; onVolt
         </button>
       </div>
 
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
-        {pedido.espelho_url && (
-          <button className="btn btn-ghost" onClick={verEspelho}>
-            🖼 Ver espelho
-          </button>
-        )}
+      <div className="field">
+        <label>{espelho ? 'Trocar o espelho (foto ou PDF)' : 'Anexar o espelho (foto ou PDF)'}</label>
+        <input type="file" accept="image/*,application/pdf" disabled={enviando} onChange={(e) => void anexar(e.target.files?.[0])} />
+        {enviando && <span className="field-hint">Enviando…</span>}
       </div>
+      {/* Aparece na própria tela para conferir item a item contra ele. */}
+      {urlEspelho &&
+        (espelho?.toLowerCase().endsWith('.pdf') ? (
+          <a className="btn btn-ghost" href={urlEspelho} target="_blank" rel="noreferrer" style={{ marginBottom: 12 }}>
+            Abrir espelho (PDF)
+          </a>
+        ) : (
+          <a href={urlEspelho} target="_blank" rel="noreferrer">
+            <img src={urlEspelho} alt="Espelho do pedido" style={{ maxWidth: '100%', maxHeight: 420, borderRadius: 8, display: 'block', marginBottom: 12 }} />
+          </a>
+        ))}
       {pedido.observacoes && <p className="field-hint" style={{ marginBottom: 12 }}>Obs. do pedido: {pedido.observacoes}</p>}
 
       {isLoading && <div className="empty-state">Carregando…</div>}
@@ -142,6 +214,14 @@ function ConferenciaView({ pedido, onVoltar }: { pedido: PedidoCompraRow; onVolt
       </p>
     </div>
   )
+}
+
+async function abrirEspelho(path: string) {
+  try {
+    window.open(await espelhoUrl(path), '_blank', 'noreferrer')
+  } catch {
+    window.alert('Não foi possível abrir o espelho.')
+  }
 }
 
 function ItemConferencia({ item }: { item: PedidoCompraItemRow }) {

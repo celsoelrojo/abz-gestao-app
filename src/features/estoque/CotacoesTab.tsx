@@ -6,8 +6,8 @@ import { CotacaoEditor } from './CotacaoEditor'
 import { estadoDeCotacao, novaCotacaoVazia, tituloPadrao, type CotacaoComFilhos, type CotacaoEstado } from './cotacaoHelpers'
 import { COTACOES_KEY, excluirCotacao, useCotacoes } from './useCotacoes'
 
-// Cotações salvas (rascunhos e finalizadas). Uma cotação nova também nasce da
-// Lista de Compras ("Cotar selecionados"). Administrador e Gestor Geral.
+// Cotações salvas (rascunhos e finalizadas), mostradas na Lista de Compras.
+// Uma nova também nasce de "Cotar selecionados". Administrador e Gestor Geral.
 export function CotacoesTab() {
   const queryClient = useQueryClient()
   const { data: cotacoes, isLoading, error } = useCotacoes()
@@ -38,8 +38,8 @@ export function CotacoesTab() {
         </button>
       </div>
       <p className="field-hint">
-        Compare o preço de cada produto entre fornecedores e gere os pedidos de compra pelo mais barato. Para começar com o que está faltando, use a
-        Lista de Compras.
+        Abra a cotação para lançar os preços recebidos (digitando, por foto ou PDF), escolher onde comprar cada produto e gerar os pedidos. Os
+        pedidos aparecem em Receber Mercadoria.
       </p>
 
       {isLoading && <div className="empty-state">Carregando…</div>}

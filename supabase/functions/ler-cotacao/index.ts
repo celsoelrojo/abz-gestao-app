@@ -96,10 +96,10 @@ Deno.serve(async (req) => {
     media_type?: string
     produtos?: { id?: string; nome?: string }[]
   } | null
-  if (!body?.imagem_base64 || !body.media_type || !MEDIA_TYPES.includes(body.media_type)) {
-    return json({ error: 'Envie a imagem em JPEG, PNG ou WebP.' }, 400)
+  if (!body?.imagem_base64 || !body.media_type || ![...MEDIA_TYPES, 'application/pdf'].includes(body.media_type)) {
+    return json({ error: 'Envie a cotação em PDF, JPEG, PNG ou WebP.' }, 400)
   }
-  if (body.imagem_base64.length > MAX_BASE64) return json({ error: 'A imagem é grande demais. Tire outra ou reduza a resolução.' }, 413)
+  if (body.imagem_base64.length > (body.media_type === 'application/pdf' ? 14_000_000 : MAX_BASE64)) return json({ error: 'O arquivo é grande demais. Envie um menor ou reduza a resolução.' }, 413)
 
   const produtos = (Array.isArray(body.produtos) ? body.produtos : [])
     .filter((p) => typeof p?.id === 'string' && typeof p?.nome === 'string' && p.id && p.nome)
@@ -117,7 +117,9 @@ Deno.serve(async (req) => {
         {
           role: 'user',
           content: [
-            { type: 'image', source: { type: 'base64', media_type: body.media_type as 'image/jpeg' | 'image/png' | 'image/webp', data: body.imagem_base64 } },
+            body.media_type === 'application/pdf'
+              ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: body.imagem_base64 } }
+              : { type: 'image', source: { type: 'base64', media_type: body.media_type as 'image/jpeg' | 'image/png' | 'image/webp', data: body.imagem_base64 } },
             {
               type: 'text',
               text: `Produtos do estoque (id | nome):\n${lista || '(nenhum)'}\n\nLeia a cotação da imagem e devolva os preços no formato pedido.`,

@@ -13,6 +13,8 @@ import { EnviarCotacaoModal } from './EnviarCotacaoModal'
 import { FILTRO_SEM_FORNECEDOR, itemPassaNoFiltroFornecedor, nomesDosFornecedores, type NecessidadeItem } from './fornecedorHelpers'
 import { useFornecedores } from './useFornecedores'
 import type { EstoqueCategoria } from '../../types/database'
+import { CotacoesTab } from '../estoque/CotacoesTab'
+import { NovoPedidoModal } from '../estoque/NovoPedidoModal'
 import { CategoriaFiltroSelect } from '../estoque/CategoriaFiltroSelect'
 import { useFiltroCategoria } from '../estoque/useFiltroCategoria'
 
@@ -34,6 +36,7 @@ export function ListaComprasTab() {
   const [filtroSetor, setFiltroSetor] = useState<EstoqueCategoria | 'Todos'>('Todos')
   const [filtroFornecedor, setFiltroFornecedor] = useState('Todos')
   const [enviando, setEnviando] = useState(false)
+  const [pedindo, setPedindo] = useState(false)
   const { data: fornecedoresData } = useFornecedores()
   const fornecedores = useMemo(() => fornecedoresData ?? [], [fornecedoresData])
 
@@ -120,6 +123,11 @@ export function ListaComprasTab() {
           </button>
         </div>
       )}
+      {podeCotar && (
+        <button type="button" className="btn btn-primary" style={{ marginBottom: 16 }} onClick={() => setPedindo(true)}>
+          {marcados.length > 0 ? `Pedir os marcados sem cotação (${marcados.length})` : 'Novo pedido sem cotação'}
+        </button>
+      )}
       {aProduzir.length > 0 && (
         <div style={{ marginBottom: 20 }}>
           <h4 className="section-label">Produzir na casa ({aProduzir.length})</h4>
@@ -182,6 +190,15 @@ export function ListaComprasTab() {
         </div>
       ))}
 
+      {podeCotar && (
+        <div style={{ marginTop: 32 }}>
+          <CotacoesTab />
+        </div>
+      )}
+
+      {pedindo && (
+        <NovoPedidoModal iniciais={marcados.map((item) => ({ item, quantidade: quantidadeDe(item.id) }))} onClose={() => setPedindo(false)} />
+      )}
       {cotacao && <CotacaoEditor inicial={cotacao} onClose={() => setCotacao(null)} />}
       {enviando && <EnviarCotacaoModal itens={paraEnviar} fornecedores={fornecedores} onClose={() => setEnviando(false)} />}
     </div>

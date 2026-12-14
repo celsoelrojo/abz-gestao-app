@@ -1,28 +1,23 @@
 import { useState } from 'react'
 import { isFullAdmin, isManager, useAuthStore } from '../../store/authStore'
 import { Icon, type IconName } from '../../components/Icon'
-import { CotacoesTab } from '../estoque/CotacoesTab'
-import { PedidosCompraTab } from '../estoque/PedidosCompraTab'
 import { ReceberMercadoriaTab } from '../estoque/ReceberMercadoriaTab'
 import { usePedidosCompraRealtime } from '../estoque/usePedidosCompra'
 import { useEstoqueRealtime } from '../estoque/useEstoque'
 import { FornecedoresTab } from './FornecedoresTab'
 import { ListaComprasTab } from './ListaComprasTab'
 
-type ComprasTab = 'hub' | 'fornecedores' | 'lista' | 'cotacao' | 'pedidos' | 'receber'
+type ComprasTab = 'hub' | 'fornecedores' | 'lista' | 'receber'
 
 const SUBMENU: { key: Exclude<ComprasTab, 'hub'>; title: string; desc: string; icon: IconName; nivel: 'todos' | 'gestor' | 'admin' }[] = [
   { key: 'fornecedores', title: 'Cadastrar Fornecedor', desc: 'Contato e produtos que cada um vende', icon: 'estoque-cadastrar', nivel: 'admin' },
-  { key: 'lista', title: 'Lista de Compras', desc: 'O que está abaixo do estoque médio', icon: 'estoque-compras', nivel: 'gestor' },
-  { key: 'cotacao', title: 'Cotação', desc: 'Preços por fornecedor e escolha da compra', icon: 'estoque-limites', nivel: 'admin' },
-  { key: 'pedidos', title: 'Pedidos de Compra', desc: 'Pedidos feitos e entregas marcadas', icon: 'estoque-retirada', nivel: 'admin' },
-  { key: 'receber', title: 'Receber Mercadoria', desc: 'Conferir quantidade e qualidade dos pedidos', icon: 'estoque-entrada', nivel: 'todos' },
+  { key: 'lista', title: 'Lista de Compras', desc: 'O que falta, cotações e onde comprar', icon: 'estoque-compras', nivel: 'gestor' },
+  { key: 'receber', title: 'Receber Mercadoria', desc: 'Conferir os pedidos com o espelho', icon: 'estoque-entrada', nivel: 'todos' },
 ]
 
-// Ciclo de compra num módulo só: quem vende (Fornecedor), o que falta (Lista),
-// quanto custa (Cotação), o que foi pedido (Pedidos) e o que chegou (Receber).
-// Lista: Administração e Gestor de setor; Fornecedor/Cotação/Pedidos: só a
-// Administração; Receber: qualquer perfil (como era no Estoque).
+// Ciclo de compra num módulo só: quem vende (Fornecedor), o que falta e quanto
+// custa (Lista, com as cotações) e o que chegou (Receber). Lista: Administração e
+// Gestor de setor (cotações só a Administração); Receber: qualquer perfil.
 export function ComprasPage() {
   const profile = useAuthStore((s) => s.profile)
   const admin = isFullAdmin(profile)
@@ -43,7 +38,7 @@ export function ComprasPage() {
       <div className="checklist-header">
         <div>
           <h2 className="page-title">Compras</h2>
-          <p className="page-subtitle">Fornecedores, cotações, pedidos e recebimento</p>
+          <p className="page-subtitle">Fornecedores, lista de compras e recebimento</p>
         </div>
         {activeTab !== 'hub' && (
           <button className="btn btn-ghost" onClick={() => setTab('hub')}>
@@ -66,8 +61,6 @@ export function ComprasPage() {
 
       {activeTab === 'fornecedores' && <FornecedoresTab />}
       {activeTab === 'lista' && <ListaComprasTab />}
-      {activeTab === 'cotacao' && <CotacoesTab />}
-      {activeTab === 'pedidos' && <PedidosCompraTab />}
       {activeTab === 'receber' && <ReceberMercadoriaTab />}
     </div>
   )

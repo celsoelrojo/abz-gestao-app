@@ -312,9 +312,9 @@ export function CotacaoEditor({
                 ))}
               </select>
               <button type="button" className="btn btn-ghost" disabled={!fornecedorDaImagem || lendoImagem} onClick={() => arquivoRef.current?.click()}>
-                {lendoImagem ? 'Lendo imagem…' : '📷 Foto ou print da cotação'}
+                {lendoImagem ? 'Lendo imagem…' : '📷 Foto ou PDF da cotação'}
               </button>
-              <input ref={arquivoRef} type="file" accept="image/*" hidden onChange={(e) => void lerImagem(e.target.files?.[0])} />
+              <input ref={arquivoRef} type="file" accept="image/*,application/pdf" hidden onChange={(e) => void lerImagem(e.target.files?.[0])} />
             </div>
           )}
 

@@ -8,7 +8,7 @@ import type { EstoqueCategoria, EstoqueUnidade, PedidoCompraItemRow, PedidoCompr
 export const PEDIDOS_COMPRA_KEY = ['pedidos_compra']
 export const PEDIDO_COMPRA_ITENS_KEY = (pedidoId: string) => ['pedidos_compra_itens', pedidoId]
 
-// RLS já garante: qualquer perfil não-freelancer lê; só Administrador cria.
+// RLS já garante: qualquer perfil não-freelancer lê; só Administrador cria (cotação ou pedido direto).
 export function usePedidosCompra() {
   return useQuery({
     queryKey: PEDIDOS_COMPRA_KEY,
@@ -151,8 +151,17 @@ export async function excluirPedidoCompra(pedidoId: string): Promise<void> {
 // Espelho: bucket privado — upload sob `<data>/<timestamp>-<nome>`, exibição
 // via signed URL de curta duração (getPublicUrl não serve bucket privado).
 export async function uploadEspelho(file: File): Promise<string> {
-  const path = `${new Date().toISOString().slice(0, 10)}/${Date.now()}-${file.name}`
+  // Acentos e espaços no nome do arquivo são recusados pelo armazenamento.
+  const extensao = file.name.includes('.') ? file.name.split('.').pop()!.toLowerCase().replace(/[^a-z0-9]/g, '') : 'jpg'
+  const path = `${new Date().toISOString().slice(0, 10)}/${Date.now()}.${extensao}`
   const { error } = await supabase.storage.from('pedidos-espelhos').upload(path, file)
+  if (error) throw error
+  return path
+}
+
+export async function anexarEspelho(pedidoId: string, file: File): Promise<string> {
+  const path = await uploadEspelho(file)
+  const { error } = await supabase.rpc('anexar_espelho', { p_pedido_id: pedidoId, p_path: path })
   if (error) throw error
   return path
 }

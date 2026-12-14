@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { ehPdf } from '../financeiro/useNotaFiscal'
 import { supabase } from '../../lib/supabaseClient'
 import { blobParaBase64, reduzirImagem } from '../../lib/imagem'
 import { payloadDaCotacao, sanearLeituraCotacao, type CotacaoComFilhos, type CotacaoEstado, type LeituraCotacao } from './cotacaoHelpers'
@@ -45,9 +46,13 @@ export async function excluirCotacao(id: string): Promise<void> {
 // ler-cotacao, que chama a IA no servidor). A resposta é saneada e sempre
 // conferida pela pessoa antes de valer.
 export async function lerCotacaoDeImagem(file: File, produtos: { id: string; nome: string }[]): Promise<LeituraCotacao> {
-  const foto = await reduzirImagem(file, 2000, 0.85)
+  const pdf = ehPdf(file)
+  if (pdf && file.size > 10 * 1024 * 1024) throw new Error('O PDF tem mais de 10 MB. Envie um arquivo menor.')
+  const foto = pdf ? file : await reduzirImagem(file, 2000, 0.85)
   const imagem_base64 = await blobParaBase64(foto)
-  const { data, error } = await supabase.functions.invoke('ler-cotacao', { body: { imagem_base64, media_type: 'image/jpeg', produtos } })
+  const { data, error } = await supabase.functions.invoke('ler-cotacao', {
+    body: { imagem_base64, media_type: pdf ? 'application/pdf' : 'image/jpeg', produtos },
+  })
   if (error) {
     const resposta = (error as { context?: Response }).context
     const corpo = resposta ? await resposta.json().catch(() => null) : null

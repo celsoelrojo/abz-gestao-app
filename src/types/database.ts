@@ -1020,6 +1020,7 @@ export type Database = {
         Returns: string
       }
       criar_produtos_outros: { Args: { p_itens: Record<string, unknown>[] }; Returns: undefined }
+      anexar_espelho: { Args: { p_pedido_id: string; p_path: string }; Returns: undefined }
       criar_despesa_recorrente: { Args: { p_conta: Record<string, unknown> }; Returns: undefined }
       vincular_produto_outros: {
         Args: { p_outros_id: string; p_destino_id: string; p_quantidade: number; p_fator: number }

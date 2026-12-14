@@ -78,6 +78,16 @@ export async function criarDespesaLida(
   if (error) throw error
 }
 
+// Folha, 13º...: uma conta por pessoa, todas com o mesmo arquivo. Um insert só
+// (cria todas ou nenhuma).
+export async function criarDespesasLidas(
+  linhas: (ContaInput & { nota_foto_path: string; pago_em: string | null; valor_pago: number | null; forma_pagamento: string | null })[],
+): Promise<void> {
+  if (linhas.length === 0) return
+  const { error } = await supabase.from('contas_pagar').insert(linhas)
+  if (error) throw error
+}
+
 // Comprovante de uma conta que já estava lançada: dá baixa e anexa o arquivo.
 export async function baixarComDocumento(id: string, p: PagamentoInput, path: string): Promise<void> {
   await registrarPagamento(id, p)
@@ -125,5 +135,11 @@ export async function excluirConta(conta: Pick<ContaPagarRow, 'id' | 'nota_foto_
   if (isGestorGeral(useAuthStore.getState().profile)) return
   if (!data || data.length === 0) throw new Error('Conta não encontrada ou sem permissão para excluir.')
   // A foto da nota só serve a esta conta; sem ela o arquivo ficaria órfão no bucket.
-  if (conta.nota_foto_path) await removerNotaFoto(conta.nota_foto_path)
+  if (!conta.nota_foto_path) return
+  // Folha e 13º: várias contas dividem o mesmo arquivo, que só sai com a última.
+  const { count, error: erroContagem } = await supabase
+    .from('contas_pagar')
+    .select('id', { count: 'exact', head: true })
+    .eq('nota_foto_path', conta.nota_foto_path)
+  if (!erroContagem && count === 0) await removerNotaFoto(conta.nota_foto_path)
 }

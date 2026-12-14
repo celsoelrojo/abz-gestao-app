@@ -3,7 +3,8 @@ import { isoDate, formatDateBR } from '../../lib/date'
 import { useAuthStore } from '../../store/authStore'
 import { CATEGORIAS_DESPESA, FORMAS_PAGAMENTO } from './financeiroConstants'
 import { formatBRL, parseValorBR } from './contaHelpers'
-import { contasParecidas, sanearDespesa } from './despesaHelpers'
+import { contasParecidas, sanearDespesa, type DespesaLida } from './despesaHelpers'
+import { PagamentosEmLoteModal } from './PagamentosEmLoteModal'
 import { explicarErro } from './explicarErro'
 import { baixarComDocumento, criarDespesaLida } from './useContasPagar'
 import { lerArquivo, removerNotaFoto, uploadNotaFoto } from './useNotaFiscal'
@@ -37,6 +38,8 @@ export function LerDespesaModal({
   // '' = despesa nova; senão, id da conta em aberto que este documento quita.
   const [baixarId, setBaixarId] = useState('')
 
+  const [lote, setLote] = useState<DespesaLida | null>(null)
+
   const valor = parseValorBR(valorTexto)
   const parecidas = contasParecidas(contas, valor ?? 0, vencimento)
 
@@ -52,6 +55,10 @@ export function LerDespesaModal({
         return
       }
       setArquivo(foto)
+      if (d.pagamentos.length > 0) {
+        setLote(d)
+        return
+      }
       setDescricao(d.descricao)
       setFornecedor(d.beneficiario)
       setCategoria(d.categoria)
@@ -104,6 +111,10 @@ export function LerDespesaModal({
     } finally {
       setSalvando(false)
     }
+  }
+
+  if (lote && arquivo) {
+    return <PagamentosEmLoteModal lido={lote} arquivo={arquivo} contas={contas} onClose={onClose} onSaved={onSaved} />
   }
 
   return (

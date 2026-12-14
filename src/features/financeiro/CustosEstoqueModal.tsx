@@ -128,7 +128,7 @@ function LinhaCusto({ item, custo, onSaved }: { item: EstoqueItemRow; custo?: Es
         </strong>
         <span>
           Saldo atual: {formatQuantidade(item.quantidade)} {item.unidade.toLowerCase()}
-          {custo ? ` · ${formatCusto(custo.custo_unitario)} por ${item.unidade.toLowerCase()} (${custo.origem === 'nota' ? 'da última nota' : 'digitado'})` : ''}
+          {custo ? ` · ${formatCusto(custo.custo_unitario)} por ${item.unidade.toLowerCase()} (${custo.origem === 'nota' ? 'da última nota' : custo.origem === 'ficha' ? 'da ficha de produção' : 'digitado'})` : ''}
         </span>
         {erro && <span className="login-error">{erro}</span>}
       </div>

@@ -124,3 +124,27 @@ export function opcoesDeCategoria(padrao: string[], criadas: string[]): string[]
     return true
   })
 }
+
+// Produto com custo de compra registrado manda no valor do ingrediente (o banco
+// faz o mesmo ao gravar, migration 0071). Sem custo, fica o digitado.
+export function aplicarCustoProducao<T extends { estoqueItemId: string; custoUnitario: number | null }>(
+  ingredientes: T[],
+  custos: ReadonlyMap<string, number>,
+): T[] {
+  return ingredientes.map((i) => {
+    const custo = custos.get(i.estoqueItemId)
+    return custo == null ? i : { ...i, custoUnitario: custo }
+  })
+}
+
+export function aplicarCustoTecnica<T extends { estoqueItemId: string; qtdBase: number | null; precoBase: number | null }>(
+  ingredientes: T[],
+  custos: ReadonlyMap<string, number>,
+): T[] {
+  return ingredientes.map((i) => {
+    const custo = custos.get(i.estoqueItemId)
+    if (custo == null) return i
+    const qtdBase = Number(i.qtdBase) || 1
+    return { ...i, qtdBase, precoBase: Math.round(custo * qtdBase * 10000) / 10000 }
+  })
+}

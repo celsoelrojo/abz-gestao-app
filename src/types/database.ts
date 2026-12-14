@@ -773,7 +773,7 @@ export type EstoqueCustoRow = {
   id: string
   item_id: string
   custo_unitario: number
-  origem: 'manual' | 'nota'
+  origem: 'manual' | 'nota' | 'ficha'
   updated_at: string
 }
 

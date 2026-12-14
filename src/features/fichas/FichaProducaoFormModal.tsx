@@ -26,7 +26,7 @@ import {
   unidadeEstoqueDoRendimento,
 } from './vinculoEstoque'
 import { FICHA_PRODUCAO_CATEGORIAS, FICHA_SETORES, PRODUCAO_CONDICOES_ARMAZENAMENTO, PRODUCAO_UNIDADES_RENDIMENTO } from './fichaConstants'
-import { calcProducaoFichaCustoTotal, calcProducaoIngredienteCustoTotal, opcoesDeCategoria } from './fichaHelpers'
+import { calcProducaoFichaCustoTotal, calcProducaoIngredienteCustoTotal, opcoesDeCategoria, aplicarCustoProducao } from './fichaHelpers'
 import { deleteFichaImagem, fichaImagemUrl, uploadFichaImagem } from './fichaStorage'
 import type {
   FichaProducaoRow,
@@ -36,6 +36,7 @@ import type {
   ProducaoRendimentoUnidade,
   ProducaoVinculo,
 } from '../../types/database'
+import { useCustoPorProduto } from './useCustoPorProduto'
 import { CategoriaFiltroSelect } from '../estoque/CategoriaFiltroSelect'
 import { comSelecionado, useFiltroCategoria } from '../estoque/useFiltroCategoria'
 
@@ -80,7 +81,9 @@ export function FichaProducaoFormModal({
   const [uploadingFoto, setUploadingFoto] = useState(false)
 
   // Ingredientes
-  const [ingredientes, setIngredientes] = useState<ProducaoIngrediente[]>(ficha?.ingredientes ?? [])
+  const [digitados, setIngredientes] = useState<ProducaoIngrediente[]>(ficha?.ingredientes ?? [])
+  const custoDe = useCustoPorProduto()
+  const ingredientes = useMemo(() => aplicarCustoProducao(digitados, custoDe), [digitados, custoDe])
 
   // Modo de preparo
   const [etapas, setEtapas] = useState<ProducaoEtapa[]>(ficha?.etapas ?? [])
@@ -404,6 +407,7 @@ export function FichaProducaoFormModal({
           </div>
 
           <h4 className="section-label">Ingredientes</h4>
+          <p className="field-hint">Produto comprado usa o custo da última compra; produto feito na casa usa o custo da ficha dele. Os dois se atualizam sozinhos. Informe as quantidades na unidade do produto.</p>
           <CategoriaFiltroSelect {...filtroCategoria} style={{ maxWidth: 260 }} />
           <div className="manage-list">
             {ingredientes.map((ing) => {
@@ -429,6 +433,8 @@ export function FichaProducaoFormModal({
                       type="number"
                       placeholder={item ? `Custo unitário (R$/${item.unidade})` : 'Custo unitário (R$)'}
                       value={ing.custoUnitario ?? ''}
+                      readOnly={custoDe.has(ing.estoqueItemId)}
+                      title={custoDe.has(ing.estoqueItemId) ? 'Custo atualizado sozinho' : undefined}
                       onChange={(e) => updateIngrediente(ing.id, { custoUnitario: e.target.value === '' ? null : Number(e.target.value) })}
                     />
                     <input

@@ -6,9 +6,10 @@ import { isoDate } from '../../lib/date'
 import { registrarTaxonomia, taxonomiaValores, useEstoqueItens, useTaxonomias } from '../estoque/useEstoque'
 import { FICHA_VINCULO_TIPOS, useFichaVinculoOptions } from './useFichaVinculoOptions'
 import { FICHA_SETORES } from './fichaConstants'
-import { calcFichaCustos, calcIngredienteCustoTotal, calcIngredienteCustoUnitario } from './fichaHelpers'
+import { calcFichaCustos, calcIngredienteCustoTotal, calcIngredienteCustoUnitario, aplicarCustoTecnica } from './fichaHelpers'
 import { fichaImagemUrl, uploadFichaImagem } from './fichaStorage'
 import type { FichaIngredienteTecnica, FichaTecnicaRow, FichaVinculo, FichaVinculoTipo } from '../../types/database'
+import { useCustoPorProduto } from './useCustoPorProduto'
 import { CategoriaFiltroSelect } from '../estoque/CategoriaFiltroSelect'
 import { comSelecionado, useFiltroCategoria } from '../estoque/useFiltroCategoria'
 
@@ -57,7 +58,9 @@ export function FichaTecnicaFormModal({
   const [fotoPreviewUrl, setFotoPreviewUrl] = useState<string | null>(null)
   const [uploadingFoto, setUploadingFoto] = useState(false)
 
-  const [ingredientes, setIngredientes] = useState<FichaIngredienteTecnica[]>(ficha?.ingredientes ?? [])
+  const [digitados, setIngredientes] = useState<FichaIngredienteTecnica[]>(ficha?.ingredientes ?? [])
+  const custoDe = useCustoPorProduto()
+  const ingredientes = useMemo(() => aplicarCustoTecnica(digitados, custoDe), [digitados, custoDe])
   const [embalagem, setEmbalagem] = useState(ficha?.embalagem?.toString() ?? '')
   const [precoSugerido, setPrecoSugerido] = useState(ficha?.preco_sugerido?.toString() ?? '')
 
@@ -237,6 +240,7 @@ export function FichaTecnicaFormModal({
           </div>
 
           <h4 className="section-label">Ingredientes e custos</h4>
+          <p className="field-hint">Produto comprado usa o custo da última compra; produto feito na casa usa o custo da ficha dele. Os dois se atualizam sozinhos. Informe as quantidades na unidade do produto.</p>
           <CategoriaFiltroSelect {...filtroCategoria} style={{ maxWidth: 260 }} />
           <div className="manage-list">
             {ingredientes.map((ing) => {
@@ -285,6 +289,8 @@ export function FichaTecnicaFormModal({
                       type="number"
                       placeholder="Preço base (R$)"
                       value={ing.precoBase ?? ''}
+                      readOnly={custoDe.has(ing.estoqueItemId)}
+                      title={custoDe.has(ing.estoqueItemId) ? 'Preço atualizado sozinho' : undefined}
                       onChange={(e) => updateIngrediente(ing.id, { precoBase: e.target.value === '' ? null : Number(e.target.value) })}
                     />
                     <span className="task-meta">

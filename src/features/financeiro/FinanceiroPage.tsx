@@ -60,11 +60,20 @@ export function FinanceiroPage({ tipo }: { tipo: TipoConta }) {
   const [verNota, setVerNota] = useState<ContaPagarRow | null>(null)
 
   const doTipo = useMemo(() => contasDoTipo(contas ?? [], tipo), [contas, tipo])
-  const resumo = useMemo(() => resumirContas(doTipo, hoje), [doTipo, hoje])
+  // Em Despesas, a lista A pagar traz também as compras de produtos ainda em aberto
+  // (quem paga vê tudo o que vence num lugar só). Pagas e CMV seguem separados.
+  const comprasEmAberto = useMemo(
+    () => (compras ? [] : contasDoTipo(contas ?? [], 'compras').filter((c) => !c.pago_em)),
+    [compras, contas],
+  )
+  const idsDeCompra = useMemo(() => new Set(comprasEmAberto.map((c) => c.id)), [comprasEmAberto])
+  const base = useMemo(() => [...doTipo, ...comprasEmAberto], [doTipo, comprasEmAberto])
+  const resumo = useMemo(() => resumirContas(base, hoje), [base, hoje])
 
   const filtradas = useMemo(() => {
     const termo = busca.trim().toLowerCase()
-    return doTipo
+    return base
+      .filter((c) => aba === 'abertas' || !idsDeCompra.has(c.id))
       .filter((c) => filtroCategoria === 'Todas' || c.categoria === filtroCategoria)
       .filter((c) => !filtroMes || c.vencimento.startsWith(filtroMes))
       .filter(
@@ -74,7 +83,7 @@ export function FinanceiroPage({ tipo }: { tipo: TipoConta }) {
           (c.fornecedor ?? '').toLowerCase().includes(termo) ||
           c.categoria.toLowerCase().includes(termo),
       )
-  }, [doTipo, busca, filtroCategoria, filtroMes])
+  }, [base, idsDeCompra, aba, busca, filtroCategoria, filtroMes])
 
   const abertas = useMemo(() => ordenarEmAberto(filtradas.filter((c) => !c.pago_em)), [filtradas])
   const pagas = useMemo(() => ordenarPagas(filtradas.filter((c) => !!c.pago_em)), [filtradas])
@@ -83,8 +92,8 @@ export function FinanceiroPage({ tipo }: { tipo: TipoConta }) {
 
   // Categorias que realmente existem + as padrão, pro filtro.
   const categoriasFiltro = useMemo(
-    () => Array.from(new Set([...(compras ? CATEGORIAS_COMPRA : CATEGORIAS_DESPESA), ...doTipo.map((c) => c.categoria)])),
-    [compras, doTipo],
+    () => Array.from(new Set([...(compras ? CATEGORIAS_COMPRA : CATEGORIAS_DESPESA), ...base.map((c) => c.categoria)])),
+    [compras, base],
   )
 
   async function recarregar() {
@@ -142,6 +151,7 @@ export function FinanceiroPage({ tipo }: { tipo: TipoConta }) {
             <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '4px 0' }}>
               <span className={`badge-status ${CONTA_SITUACAO_BADGE_CLASS[situacao]}`}>{CONTA_SITUACAO_LABELS[situacao]}</span>
               <span className="badge-status badge-status-pendente">{c.categoria}</span>
+              {idsDeCompra.has(c.id) && <span className="badge-status badge-status-ativa">Compra de produtos</span>}
             {repeteTodoMes(c) && <span className="badge-status badge-status-ativa">Todo mês</span>}
             </span>
             <span style={{ display: 'block' }}>

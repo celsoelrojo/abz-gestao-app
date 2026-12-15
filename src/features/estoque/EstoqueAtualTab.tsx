@@ -1,7 +1,7 @@
 import { itemNoSetor, itemVisivelPara } from './setoresProduto'
 import { useMemo, useState } from 'react'
 import { isFullAdmin, useAuthStore } from '../../store/authStore'
-import { visibleCategorias } from './estoqueAccess'
+import { podeAjustarEstoque, setoresDoEstoque, visibleCategorias } from './estoqueAccess'
 import { categoriasPresentes, filtrarPorCategoria } from './estoqueHelpers'
 import { CategoriaFiltroSelect } from './CategoriaFiltroSelect'
 import { useEstoqueItens } from './useEstoque'
@@ -14,10 +14,10 @@ import type { EstoqueCategoria } from '../../types/database'
 export function EstoqueAtualTab() {
   const profile = useAuthStore((s) => s.profile)
   const { data: itens, isLoading } = useEstoqueItens()
-  const setores = visibleCategorias(profile)
+  const setores = setoresDoEstoque(profile)
   const admin = isFullAdmin(profile)
 
-  const [filtro, setFiltro] = useState<EstoqueCategoria | 'Todos'>(admin ? 'Todos' : (setores[0] ?? 'Bar'))
+  const [filtro, setFiltro] = useState<EstoqueCategoria | 'Todos'>(admin ? 'Todos' : (visibleCategorias(profile)[0] ?? 'Bar'))
   const [filtroCategoria, setFiltroCategoria] = useState('Todas')
 
   // Itens no escopo do usuário + setor escolhido (sem o filtro de categoria
@@ -66,7 +66,7 @@ export function EstoqueAtualTab() {
         />
       </div>
 
-      <EstoqueItemList itens={itensFiltrados} showSetor={filtro === 'Todos'} podeAjustar={admin} />
+      <EstoqueItemList itens={itensFiltrados} showSetor={filtro === 'Todos'} podeAjustar={podeAjustarEstoque(profile)} />
     </div>
   )
 }

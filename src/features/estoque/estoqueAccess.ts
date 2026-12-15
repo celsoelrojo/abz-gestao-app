@@ -10,3 +10,14 @@ export function visibleCategorias(profile: ProfileRow | null): EstoqueCategoria[
   if (isFullAdmin(profile)) return ESTOQUE_CATEGORIAS
   return profile?.setor ? [profile.setor] : []
 }
+
+// Gestor de Cozinha também cuida do Material de Limpeza (ajuste de estoque).
+export function setoresDoEstoque(profile: ProfileRow | null): EstoqueCategoria[] {
+  const base = visibleCategorias(profile)
+  return profile?.role === 'gestor_cozinha' ? [...base, 'Material de Limpeza'] : base
+}
+
+// Ajuste de quantidade: Administrador/Gestor Geral e Gestor de Cozinha (nos setores acima).
+export function podeAjustarEstoque(profile: ProfileRow | null): boolean {
+  return isFullAdmin(profile) || profile?.role === 'gestor_cozinha'
+}

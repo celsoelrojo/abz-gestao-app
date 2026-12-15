@@ -9,9 +9,10 @@ import type { ContaPagarRow } from '../../types/database'
 export const CONTAS_PAGAR_KEY = ['contas_pagar']
 
 // A RLS (migration 0049) só devolve linhas ao Administrador.
-export function useContasPagar() {
+export function useContasPagar(enabled = true) {
   return useQuery({
     queryKey: CONTAS_PAGAR_KEY,
+    enabled,
     queryFn: async () => {
       const { data, error } = await supabase.from('contas_pagar').select('*').order('vencimento', { ascending: true })
       if (error) throw error
@@ -20,9 +21,10 @@ export function useContasPagar() {
   })
 }
 
-export function useContasPagarRealtime() {
+export function useContasPagarRealtime(enabled = true) {
   const queryClient = useQueryClient()
   useEffect(() => {
+    if (!enabled) return
     const channel = supabase
       .channel('contas_pagar:all')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'contas_pagar' }, () => {
@@ -32,7 +34,7 @@ export function useContasPagarRealtime() {
     return () => {
       supabase.removeChannel(channel)
     }
-  }, [queryClient])
+  }, [queryClient, enabled])
 }
 
 export interface ContaInput {

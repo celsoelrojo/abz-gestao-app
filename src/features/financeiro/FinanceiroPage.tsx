@@ -290,7 +290,7 @@ export function FinanceiroPage({ tipo }: { tipo: TipoConta }) {
         <div className="empty-state">{aba === 'abertas' ? 'Nenhuma conta a pagar.' : 'Nenhuma conta paga.'}</div>
       )}
 
-      {compras ? (
+      {compras || aba === 'abertas' ? (
         <div className="manage-list">{lista.map(linhaDaConta)}</div>
       ) : (
         agruparDespesas(lista, (c) => (aba === 'pagas' ? (c.valor_pago ?? c.valor) : c.valor)).map((grupo) => (

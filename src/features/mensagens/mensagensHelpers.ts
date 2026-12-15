@@ -1,3 +1,4 @@
+import { formatBRL } from '../financeiro/contaHelpers'
 import { formatValidadeRotulo, validadeInfo } from '../estoque/estoqueHelpers'
 
 // Espelha reservasHojeResumoTexto() do protótipo (script.js:2970-2979) —
@@ -39,4 +40,17 @@ export function estoqueValidadeTexto(itens: { title: string; validade: string }[
   if (comRotulo.length === 1) return `Validade próxima: "${comRotulo[0].title}" ${comRotulo[0].rotulo}.`
   const detalhes = comRotulo.map((it) => `${it.title} (${it.rotulo})`).join(', ')
   return `Validade próxima: ${comRotulo.length} itens perto do vencimento — ${detalhes}.`
+}
+
+// Aviso "Contas a pagar": só o que já venceu e o que vence hoje (contas em aberto).
+// Só Administrador e Gestor Geral veem (checado pelo chamador).
+export function contasAPagarTexto(contas: { vencimento: string; valor: number; pago_em: string | null }[], hoje: string): string | null {
+  const abertas = contas.filter((c) => !c.pago_em)
+  const vencidas = abertas.filter((c) => c.vencimento < hoje)
+  const hojeLista = abertas.filter((c) => c.vencimento === hoje)
+  const soma = (l: { valor: number }[]) => l.reduce((t, c) => t + c.valor, 0)
+  const partes: string[] = []
+  if (vencidas.length) partes.push(`${vencidas.length} ${vencidas.length === 1 ? 'vencida' : 'vencidas'} (${formatBRL(soma(vencidas))})`)
+  if (hojeLista.length) partes.push(`${hojeLista.length} ${hojeLista.length === 1 ? 'vence' : 'vencem'} hoje (${formatBRL(soma(hojeLista))})`)
+  return partes.length ? `Contas a pagar: ${partes.join(' e ')}.` : null
 }

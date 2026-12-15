@@ -1,12 +1,14 @@
 import { itemVisivelPara } from '../estoque/setoresProduto'
 import { useMemo, useState } from 'react'
-import { isManager, useAuthStore } from '../../store/authStore'
+import { isFullAdmin, isManager, useAuthStore } from '../../store/authStore'
 import { isoDate } from '../../lib/date'
 import { estoqueItemCritico, validadeProxima } from '../estoque/estoqueHelpers'
 import { visibleCategorias } from '../estoque/estoqueAccess'
+import { useContasPagar, useContasPagarRealtime } from '../financeiro/useContasPagar'
 import { useEstoqueItens } from '../estoque/useEstoque'
 import { usePedidosAReceberHoje, usePedidosCompraRealtime } from '../estoque/usePedidosCompra'
 import {
+  contasAPagarTexto,
   estoqueCriticoTexto,
   estoqueValidadeTexto,
   freelancersResumoTexto,
@@ -36,6 +38,9 @@ export function MensagensImportantesPanel() {
   const { data: itens } = useEstoqueItens()
   const { data: pedidosHoje } = usePedidosAReceberHoje()
   usePedidosCompraRealtime()
+  const veContas = isFullAdmin(profile)
+  const { data: contas } = useContasPagar(veContas)
+  useContasPagarRealtime(veContas)
 
   const setores = useMemo(() => visibleCategorias(profile), [profile])
 
@@ -58,12 +63,15 @@ export function MensagensImportantesPanel() {
     isCozinha && freelancersResumo ? freelancersResumoTexto(freelancersResumo.noite) : null
   const pedidosReceberText = pedidosHoje ? pedidosAReceberTexto(pedidosHoje.map((p) => p.fornecedor)) : null
 
+  const contasText = veContas && contas ? contasAPagarTexto(contas, todayIso) : null
+
   const [manageOpen, setManageOpen] = useState(false)
 
   const hasAutoAlert = !!(
     estoqueCriticoText ||
     estoqueValidadeText ||
     pedidosReceberText ||
+    contasText ||
     reservasText ||
     freelancersText
   )
@@ -101,6 +109,14 @@ export function MensagensImportantesPanel() {
             <div className="message-item-top">
               <div className="message-item-content">{pedidosReceberText}</div>
               <span className="message-destino-badge">Receber</span>
+            </div>
+          </li>
+        )}
+        {contasText && (
+          <li className="message-item message-item-critico">
+            <div className="message-item-top">
+              <div className="message-item-content">{contasText}</div>
+              <span className="message-destino-badge">Financeiro</span>
             </div>
           </li>
         )}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  contasAPagarTexto,
   estoqueCriticoTexto,
   estoqueValidadeTexto,
   freelancersResumoTexto,
@@ -72,5 +73,27 @@ describe('estoqueValidadeTexto', () => {
       '2026-08-25',
     )
     expect(texto).toBe('Validade próxima: 2 itens perto do vencimento — Frango (vence hoje), Leite (vence em 1 dia).')
+  })
+})
+
+describe('contasAPagarTexto', () => {
+  const hoje = '2026-12-15'
+  it('sem contas vencidas ou do dia, não avisa', () => {
+    expect(contasAPagarTexto([{ vencimento: '2026-12-20', valor: 50, pago_em: null }], hoje)).toBeNull()
+  })
+  it('ignora contas pagas', () => {
+    expect(contasAPagarTexto([{ vencimento: '2026-12-01', valor: 50, pago_em: '2026-12-02' }], hoje)).toBeNull()
+  })
+  it('resume vencidas e as que vencem hoje', () => {
+    const t = contasAPagarTexto(
+      [
+        { vencimento: '2026-12-01', valor: 100, pago_em: null },
+        { vencimento: '2026-12-10', valor: 50, pago_em: null },
+        { vencimento: '2026-12-15', valor: 30, pago_em: null },
+      ],
+      hoje,
+    )
+    expect(t).toContain('2 vencidas')
+    expect(t).toContain('1 vence hoje')
   })
 })

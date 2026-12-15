@@ -53,6 +53,10 @@ interface LinhaItem {
   fator: number
   darEntrada: boolean
   qtdEntrada: string
+  // Item digitado à mão: descrição, quantidade e preço editáveis.
+  editavel?: boolean
+  qTxt?: string
+  uTxt?: string
 }
 
 const paraNumero = (texto: string) => Number(texto.replace(',', '.')) || 0
@@ -73,12 +77,50 @@ function formaPagamentoConhecida(texto: string): string {
   return ''
 }
 
+function linhaManual(): LinhaItem {
+  return {
+    descricao: '',
+    quantidade: 0,
+    unidade: 'UN',
+    valor_unitario: 0,
+    valor_total: 0,
+    produtoId: null,
+    origem: null,
+    fator: 1,
+    darEntrada: false,
+    qtdEntrada: '',
+    editavel: true,
+    qTxt: '',
+    uTxt: '',
+  }
+}
+
+function notaVazia(hoje: string): NotaLida {
+  return {
+    legivel: true,
+    tipo_documento: 'pedido',
+    fornecedor: '',
+    cnpj: '',
+    numero_nota: '',
+    chave_acesso: '',
+    data_emissao: hoje,
+    vencimento: '',
+    valor_total: 0,
+    forma_pagamento: '',
+    itens: [],
+    observacoes: '',
+  }
+}
+
 export function LerNotaModal({
   contas,
+  comecarManual = false,
   onClose,
   onSaved,
 }: {
   contas: ContaPagarRow[]
+  // Abre direto na compra digitada à mão, sem pedir arquivo.
+  comecarManual?: boolean
   onClose: () => void
   onSaved: () => Promise<void>
 }) {
@@ -87,28 +129,31 @@ export function LerNotaModal({
   const { data: estoque } = useEstoqueItens()
   const { data: mapeamentos } = useNotaMapeamentos()
 
-  const [etapa, setEtapa] = useState<'foto' | 'lendo' | 'revisar'>('foto')
+  const [etapa, setEtapa] = useState<'foto' | 'lendo' | 'revisar'>(comecarManual ? 'revisar' : 'foto')
   const [arquivo, setArquivo] = useState<File | null>(null)
   const [foto, setFoto] = useState<Blob | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [salvando, setSalvando] = useState(false)
 
   // Dados da nota, editáveis na conferência.
-  const [leitura, setLeitura] = useState<NotaLida | null>(null)
-  const [tipoDocumento, setTipoDocumento] = useState<TipoDocumento>('nota_fiscal')
+  const [leitura, setLeitura] = useState<NotaLida | null>(comecarManual ? notaVazia(isoDate(diaOperacional())) : null)
+  const [tipoDocumento, setTipoDocumento] = useState<TipoDocumento>(comecarManual ? 'pedido' : 'nota_fiscal')
   const [descricao, setDescricao] = useState('')
   const [fornecedor, setFornecedor] = useState('')
   const [cnpj, setCnpj] = useState('')
   const [numeroNota, setNumeroNota] = useState('')
   const [chave, setChave] = useState('')
-  const [vencimento, setVencimento] = useState('')
+  const [vencimento, setVencimento] = useState(comecarManual ? isoDate(diaOperacional()) : '')
   const [valorTexto, setValorTexto] = useState('')
   const [categoria, setCategoria] = useState('Mercadoria – Outros insumos')
   const [jaPaga, setJaPaga] = useState(false)
-  const [pagoEm, setPagoEm] = useState('')
+  const [pagoEm, setPagoEm] = useState(comecarManual ? isoDate(diaOperacional()) : '')
   const [forma, setForma] = useState('')
   const [observacoes, setObservacoes] = useState('')
-  const [linhas, setLinhas] = useState<LinhaItem[]>([])
+  const [linhas, setLinhas] = useState<LinhaItem[]>(comecarManual ? [linhaManual()] : [])
+  // Compra lançada à mão (sem arquivo): o total acompanha a soma dos itens até ser editado.
+  const [manual, setManual] = useState(comecarManual)
+  const [totalEditado, setTotalEditado] = useState(false)
 
   const previaUrl = useMemo(() => (arquivo ? URL.createObjectURL(arquivo) : null), [arquivo])
   useEffect(
@@ -200,6 +245,26 @@ export function LerNotaModal({
     setEtapa('revisar')
   }
 
+  // Edita quantidade/preço de um item digitado e refaz o total da linha e a entrada.
+  function editarItem(i: number, parcial: Partial<LinhaItem>) {
+    setLinhas((ls) =>
+      ls.map((l, idx) => {
+        if (idx !== i) return l
+        const novo = { ...l, ...parcial }
+        const quantidade = paraNumero(novo.qTxt ?? '')
+        const unitario = parseValorBR(novo.uTxt ?? '') ?? 0
+        const prod = novo.produtoId ? porId.get(novo.produtoId) : undefined
+        return {
+          ...novo,
+          quantidade,
+          valor_unitario: unitario,
+          valor_total: Math.round(quantidade * unitario * 100) / 100,
+          qtdEntrada: prod && novo.darEntrada ? (quantidade ? paraTexto(quantidadeNoEstoque(quantidade, novo.fator)) : '') : novo.qtdEntrada,
+        }
+      }),
+    )
+  }
+
   function atualizarLinha(i: number, parcial: Partial<LinhaItem>) {
     setLinhas((ls) => ls.map((l, idx) => (idx === i ? { ...l, ...parcial } : l)))
   }
@@ -231,7 +296,11 @@ export function LerNotaModal({
     })
   }
 
-  const valor = parseValorBR(valorTexto)
+  // Compra à mão: o total é a soma dos itens enquanto a pessoa não digitar outro.
+  const somaManual = somaItens(linhas.map((l) => ({ valor_total: l.valor_total })))
+  const totalAutomatico = manual && !totalEditado
+  const totalTexto = totalAutomatico ? (somaManual ? somaManual.toFixed(2).replace('.', ',') : '') : valorTexto
+  const valor = parseValorBR(totalTexto)
   const itensLidos = linhas.map((l) => ({ valor_total: l.valor_total }))
   const diferenca = valor != null ? divergenciaTotal(valor, itensLidos) : 0
   const duplicadaPorChave = chave ? contas.find((c) => c.chave_acesso === chave) : undefined
@@ -270,6 +339,8 @@ export function LerNotaModal({
     })
     if (msg || valor == null) return setErro(msg)
     if (duplicadaPorChave) return setErro('Esta nota já foi lançada (mesma chave de acesso).')
+    if (linhas.some((l) => l.editavel && !l.descricao.trim())) return setErro('Dê um nome a cada item ou remova a linha vazia.')
+    if (linhas.some((l) => l.editavel && !(l.quantidade > 0))) return setErro('Informe a quantidade de cada item.')
     if (duplicadaPorNumero && !(await confirmar(`Já existe uma conta com a nota nº ${numeroNota} deste fornecedor. Lançar mesmo assim?`))) return
     if (parecida && !(await confirmar(`Já existe uma conta deste fornecedor com o mesmo valor e a mesma data ("${parecida.descricao}"). Lançar mesmo assim?`))) return
 
@@ -291,7 +362,7 @@ export function LerNotaModal({
     const resumoOutros = semVinculo
       ? `\n${semVinculo} ${semVinculo === 1 ? 'item sem vínculo vira produto' : 'itens sem vínculo viram produtos'} em "Outros" no estoque, para vincular depois.`
       : ''
-    if (!(await confirmar(`Lançar a nota de ${formatBRL(valor)}${jaPaga ? ' (já paga)' : ''}?${resumoEstoque}${resumoOutros}`))) return
+    if (!(await confirmar(`Lançar ${manual ? 'a compra' : 'a nota'} de ${formatBRL(valor)}${jaPaga ? ' (já paga)' : ''}?${resumoEstoque}${resumoOutros}`))) return
 
     setErro(null)
     setSalvando(true)
@@ -360,7 +431,7 @@ export function LerNotaModal({
     <div className="modal-overlay">
       <div className="modal modal-wide">
         <div className="modal-header">
-          <h3>Ler nota</h3>
+          <h3>{manual ? 'Nova compra manual' : 'Ler nota'}</h3>
           <button className="modal-close" onClick={onClose}>
             ✕
           </button>
@@ -421,7 +492,9 @@ export function LerNotaModal({
         {etapa === 'revisar' && leitura && (
           <div className="modal-body">
             <p className="page-subtitle" style={{ marginBottom: 12 }}>
-              Confira o que foi lido — a leitura pode errar vírgulas, quantidades e valores. Nada foi salvo ainda.
+              {manual
+                ? 'Preencha os dados da compra e adicione os itens. Nada foi salvo ainda.'
+                : 'Confira o que foi lido — a leitura pode errar vírgulas, quantidades e valores. Nada foi salvo ainda.'}
             </p>
             {leitura.observacoes && <p className="field-hint">Aviso da leitura: {leitura.observacoes}</p>}
             {duplicadaPorChave && <p className="login-error">Esta nota já foi lançada (mesma chave de acesso).</p>}
@@ -460,7 +533,14 @@ export function LerNotaModal({
             <div className="field-row">
               <div className="field">
                 <label>Valor total (R$) *</label>
-                <input inputMode="decimal" value={valorTexto} onChange={(e) => setValorTexto(e.target.value)} />
+                <input
+                  inputMode="decimal"
+                  value={totalTexto}
+                  onChange={(e) => {
+                    setTotalEditado(true)
+                    setValorTexto(e.target.value)
+                  }}
+                />
                 {valor != null && valor > 0 && <span className="field-hint">{formatBRL(valor)}</span>}
               </div>
               <div className="field">
@@ -478,6 +558,17 @@ export function LerNotaModal({
                 </select>
               </div>
             </div>
+            {manual && (
+              <div className="field">
+                <label>Data da compra</label>
+                <input
+                  type="date"
+                  value={leitura.data_emissao}
+                  onChange={(e) => setLeitura({ ...leitura, data_emissao: e.target.value })}
+                  style={{ maxWidth: 200 }}
+                />
+              </div>
+            )}
             <div className="field">
               <label>Esta nota já foi paga?</label>
               <div className="sector-filter">
@@ -510,7 +601,7 @@ export function LerNotaModal({
             )}
 
             <h4 className="section-label">
-              Itens da nota ({linhas.length}
+              Itens {manual ? 'da compra' : 'da nota'} ({linhas.length}
               {linhas.length > 0 && ` · ${linhas.filter((l) => l.produtoId).length} vinculados ao estoque`})
             </h4>
             {linhas.length > 0 && (
@@ -534,10 +625,40 @@ export function LerNotaModal({
                 const mudouUnidade = prod && l.darEntrada && qtdEstoque > 0 && l.quantidade > 0 && qtdEstoque !== l.quantidade
                 return (
                   <div className="manage-row" key={i} style={{ display: 'block' }}>
-                    <strong>{l.descricao}</strong>
-                    <span className="field-hint">
-                      Na nota: {formatQuantidade(l.quantidade)} {l.unidade} × {formatBRL(l.valor_unitario)} = {formatBRL(l.valor_total)}
-                    </span>
+                    {l.editavel ? (
+                      <>
+                        <div className="field">
+                          <label>Item *</label>
+                          <input
+                            value={l.descricao}
+                            onChange={(e) => atualizarLinha(i, { descricao: e.target.value })}
+                            placeholder="Ex.: Cerveja Heineken 600 ml"
+                          />
+                        </div>
+                        <div className="field-row">
+                          <div className="field">
+                            <label>Quantidade *</label>
+                            <input inputMode="decimal" value={l.qTxt ?? ''} onChange={(e) => editarItem(i, { qTxt: e.target.value })} />
+                          </div>
+                          <div className="field">
+                            <label>Unidade</label>
+                            <input value={l.unidade} onChange={(e) => atualizarLinha(i, { unidade: e.target.value })} placeholder="UN, CX, KG, L" />
+                          </div>
+                          <div className="field">
+                            <label>Preço unitário (R$)</label>
+                            <input inputMode="decimal" value={l.uTxt ?? ''} onChange={(e) => editarItem(i, { uTxt: e.target.value })} />
+                          </div>
+                        </div>
+                        <span className="field-hint">Total do item: {formatBRL(l.valor_total)}</span>
+                      </>
+                    ) : (
+                      <>
+                        <strong>{l.descricao}</strong>
+                        <span className="field-hint">
+                          Na nota: {formatQuantidade(l.quantidade)} {l.unidade} × {formatBRL(l.valor_unitario)} = {formatBRL(l.valor_total)}
+                        </span>
+                      </>
+                    )}
 
                     <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
                       {prod ? (
@@ -563,6 +684,13 @@ export function LerNotaModal({
                           + Adicionar produto no estoque
                         </button>
                       )}
+                      <button
+                        type="button"
+                        className="btn btn-ghost"
+                        onClick={() => setLinhas((ls) => ls.filter((_, idx) => idx !== i))}
+                      >
+                        Remover item
+                      </button>
                     </div>
 
                     {sugestoes.length > 0 && (
@@ -618,6 +746,10 @@ export function LerNotaModal({
               })}
             </div>
 
+            <button type="button" className="btn btn-ghost" onClick={() => setLinhas((ls) => [...ls, linhaManual()])}>
+              + Adicionar item
+            </button>
+
             <div className="field">
               <label>Observações</label>
               <textarea value={observacoes} onChange={(e) => setObservacoes(e.target.value)} rows={2} />
@@ -625,11 +757,20 @@ export function LerNotaModal({
 
             {erro && <p className="login-error">{erro}</p>}
             <div className="modal-footer">
-              <button type="button" className="btn btn-ghost" onClick={() => setEtapa('foto')} disabled={salvando}>
-                Trocar arquivo
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => {
+                  if (comecarManual) return onClose()
+                  setManual(false)
+                  setEtapa('foto')
+                }}
+                disabled={salvando}
+              >
+                {comecarManual ? 'Cancelar' : manual ? 'Voltar' : 'Trocar arquivo'}
               </button>
               <button type="button" className="btn btn-primary" onClick={salvar} disabled={salvando || !!duplicadaPorChave}>
-                {salvando ? 'Lançando...' : 'Lançar nota'}
+                {salvando ? 'Lançando...' : manual ? 'Lançar compra' : 'Lançar nota'}
               </button>
             </div>
           </div>

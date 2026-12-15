@@ -56,6 +56,7 @@ export function FinanceiroPage({ tipo }: { tipo: TipoConta }) {
   const [editing, setEditing] = useState<ContaPagarRow | null>(null)
   const [pagando, setPagando] = useState<ContaPagarRow | null>(null)
   const [lendoNota, setLendoNota] = useState(false)
+  const [manual, setManual] = useState(false)
   const [verNota, setVerNota] = useState<ContaPagarRow | null>(null)
 
   const doTipo = useMemo(() => contasDoTipo(contas ?? [], tipo), [contas, tipo])
@@ -222,9 +223,9 @@ export function FinanceiroPage({ tipo }: { tipo: TipoConta }) {
           <Icon name="financeiro-abertas" className="quick-icon" />
           <span className="quick-label">A pagar ({abertas.length})</span>
         </button>
-        <button type="button" className="quick-btn" onClick={() => setCreating(true)}>
+        <button type="button" className="quick-btn" onClick={() => (compras ? setManual(true) : setCreating(true))}>
           <Icon name="financeiro-nova" className="quick-icon" />
-          <span className="quick-label">{compras ? 'Nova Compra' : 'Nova Despesa'}</span>
+          <span className="quick-label">{compras ? 'Lançar compra manualmente' : 'Nova Despesa'}</span>
         </button>
         {!compras && (
           <button type="button" className="quick-btn" onClick={() => setLendoNota(true)}>
@@ -330,12 +331,17 @@ export function FinanceiroPage({ tipo }: { tipo: TipoConta }) {
         />
       )}
 
-      {lendoNota && compras && (
+      {((lendoNota && compras) || manual) && (
         <LerNotaModal
           contas={contas ?? []}
-          onClose={() => setLendoNota(false)}
+          comecarManual={manual}
+          onClose={() => {
+            setLendoNota(false)
+            setManual(false)
+          }}
           onSaved={async () => {
             setLendoNota(false)
+            setManual(false)
             await recarregar()
           }}
         />

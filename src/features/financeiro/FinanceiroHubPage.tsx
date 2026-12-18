@@ -5,6 +5,7 @@ const SUBMENU: { to: string; title: string; desc: string; icon: IconName }[] = [
   { to: '/financeiro/compras', title: 'Compras', desc: 'Notas e fornecedores, a base do CMV', icon: 'financeiro-contas' },
   { to: '/financeiro/despesas', title: 'Despesas', desc: 'Salários, impostos, energia e outros', icon: 'financeiro-despesas' },
   { to: '/financeiro/cmv', title: 'CMV', desc: 'Custo da mercadoria vendida', icon: 'financeiro-cmv' },
+  { to: '/financeiro/vendas', title: 'Vendas', desc: 'Produtos vendidos no período, vindos do software de vendas', icon: 'financeiro-cmv' },
   { to: '/financeiro/entradas-saidas', title: 'Entradas e saídas', desc: 'Extrato bancário, destinatários e recorrentes', icon: 'financeiro-extrato' },
 ]
 

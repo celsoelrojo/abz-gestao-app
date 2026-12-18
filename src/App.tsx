@@ -19,6 +19,7 @@ import { FinanceiroPage } from './features/financeiro/FinanceiroPage'
 import { FinanceiroHubPage } from './features/financeiro/FinanceiroHubPage'
 import { CmvPage } from './features/financeiro/CmvPage'
 import { EntradasSaidasPage } from './features/financeiro/EntradasSaidasPage'
+import { VendasPage } from './features/financeiro/VendasPage'
 import { MapasPage } from './features/mapas/MapasPage'
 import { FreelancerPage } from './features/freelancer/FreelancerPage'
 import { PopsPage } from './features/pops/PopsPage'
@@ -195,6 +196,14 @@ export default function App() {
         element={
           <ProtectedRoute>
             <Shell>{isAdmin ? <CmvPage /> : <Navigate to="/" replace />}</Shell>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/financeiro/vendas"
+        element={
+          <ProtectedRoute>
+            <Shell>{isAdmin ? <VendasPage /> : <Navigate to="/" replace />}</Shell>
           </ProtectedRoute>
         }
       />

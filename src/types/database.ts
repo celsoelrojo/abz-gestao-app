@@ -921,6 +921,25 @@ export type SobreNosSecaoRow = {
   atualizado_em: string
 }
 
+export type VendaPeriodoRow = {
+  id: string
+  inicio: string
+  fim: string
+  total_produtos: number
+  importado_por: string | null
+  importado_em: string
+}
+
+export type VendaItemRow = {
+  id: string
+  periodo_id: string
+  codigo: string | null
+  produto: string
+  preco_unitario: number
+  quantidade: number
+  total: number
+}
+
 type TableDef<Row> = { Row: Row; Insert: Partial<Row>; Update: Partial<Row>; Relationships: [] }
 type ViewDef<Row> = { Row: Row; Relationships: [] }
 
@@ -934,6 +953,8 @@ export type Database = {
       checklist_pendencias_descartadas: TableDef<ChecklistPendenciaDescartadaRow>
       avisos_administrador: TableDef<AvisoAdministradorRow>
       extrato_lancamentos: TableDef<ExtratoLancamentoRow>
+      vendas_periodos: TableDef<VendaPeriodoRow>
+      vendas_itens: TableDef<VendaItemRow>
       extrato_destinatarios: TableDef<ExtratoDestinatarioRow>
       printers: TableDef<PrinterRow>
       print_jobs: TableDef<PrintJobRow>

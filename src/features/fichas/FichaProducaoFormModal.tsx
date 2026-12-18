@@ -1,4 +1,5 @@
 import { CampoQuantidade } from '../estoque/CampoQuantidade'
+import { formatBRL } from '../financeiro/contaHelpers'
 import { itemNoSetor } from '../estoque/setoresProduto'
 import { useMemo, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -440,7 +441,7 @@ export function FichaProducaoFormModal({
                   <span className="task-meta">
                     {ing.custoUnitario == null
                       ? ing.estoqueItemId && 'Sem preço: informe no cadastro do produto.'
-                      : `R$ ${ing.custoUnitario.toFixed(2)}${item ? `/${item.unidade.toLowerCase()}` : ''} · Custo total: R$ ${calcProducaoIngredienteCustoTotal(ing).toFixed(2)}`}
+                      : `${formatBRL(ing.custoUnitario)}${item ? `/${item.unidade.toLowerCase()}` : ''} · Custo total: ${formatBRL(calcProducaoIngredienteCustoTotal(ing))}`}
                   </span>
                   <div className="manage-row-actions">
                     <button type="button" className="icon-btn danger" onClick={() => setIngredientes((prev) => prev.filter((i) => i.id !== ing.id))}>
@@ -454,7 +455,7 @@ export function FichaProducaoFormModal({
           <button type="button" className="btn btn-ghost" onClick={() => setIngredientes((prev) => [...prev, novoIngrediente()])}>
             + Adicionar ingrediente
           </button>
-          {ingredientes.length > 0 && <p className="field-hint">Custo total da receita: R$ {custoTotalReceita.toFixed(2)}</p>}
+          {ingredientes.length > 0 && <p className="field-hint">Custo total da receita: {formatBRL(custoTotalReceita)}</p>}
 
           <h4 className="section-label">Modo de preparo</h4>
           <div className="manage-list">

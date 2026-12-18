@@ -3,13 +3,14 @@ import { isoDate } from '../../lib/date'
 import { ehMercadoria } from './cmvHelpers'
 import { CATEGORIAS_COMPRA, CATEGORIAS_DESPESA, CONTA_CATEGORIAS, type TipoConta } from './financeiroConstants'
 import { contaFormError, formatBRL, parseValorBR } from './contaHelpers'
-import { atualizarConta, atualizarMesesSeguintes, criarContas, criarDespesaRecorrente } from './useContasPagar'
+import { atualizarConta, atualizarMesesSeguintes, criarContas, criarDespesaRecorrente, definirValorVariavel } from './useContasPagar'
 import type { ContaPagarRow } from '../../types/database'
 
 export function ContaFormModal({
   tipo,
   conta,
   recorrente = false,
+  valorVariavelInicial = false,
   onClose,
   onSaved,
 }: {
@@ -17,6 +18,8 @@ export function ContaFormModal({
   conta: ContaPagarRow | null
   // A conta editada faz parte de uma despesa de todo mês.
   recorrente?: boolean
+  // A despesa de todo mês tem valor que muda (energia, água, plano de saúde).
+  valorVariavelInicial?: boolean
   onClose: () => void
   onSaved: () => Promise<void>
 }) {
@@ -27,6 +30,7 @@ export function ContaFormModal({
   const [vencimento, setVencimento] = useState(conta?.vencimento ?? isoDate(new Date()))
   const [dataCompra, setDataCompra] = useState(conta?.data_compra ?? '')
   const [repete, setRepete] = useState(false)
+  const [valorVariavel, setValorVariavel] = useState(valorVariavelInicial)
   const [repeticoes, setRepeticoes] = useState('12')
   const [observacoes, setObservacoes] = useState(conta?.observacoes ?? '')
   const [error, setError] = useState<string | null>(null)
@@ -35,6 +39,7 @@ export function ContaFormModal({
   const valor = parseValorBR(valorTexto)
   // Despesa repete sem prazo; compra parcelada continua pedindo quantos meses.
   const semPrazo = repete && tipo === 'despesas'
+  const variavelAtivo = valorVariavel && (conta ? recorrente : semPrazo)
   const repeticoesNum = repete && !semPrazo ? Number(repeticoes) : 1
   // Conta nova só oferece as categorias da tela. Ao editar aparecem todas, para
   // dar pra mover um lançamento errado de Compras para Despesas (e vice-versa).
@@ -64,8 +69,11 @@ export function ContaFormModal({
     try {
       if (conta) {
         await atualizarConta(conta.id, input)
-        if (recorrente && conta.grupo_id) await atualizarMesesSeguintes(conta.grupo_id, conta.vencimento, input)
-      } else if (semPrazo) await criarDespesaRecorrente(input)
+        if (recorrente && conta.grupo_id) {
+          await atualizarMesesSeguintes(conta.grupo_id, conta.vencimento, input)
+          if (valorVariavel !== valorVariavelInicial) await definirValorVariavel(conta.grupo_id, valorVariavel)
+        }
+      } else if (semPrazo) await criarDespesaRecorrente(input, valorVariavel)
       else await criarContas(input, repeticoesNum)
       await onSaved()
     } catch (err) {
@@ -113,7 +121,7 @@ export function ContaFormModal({
           </div>
           <div className="field-row">
             <div className="field">
-              <label>Valor (R$) *</label>
+              <label>{variavelAtivo ? 'Valor estimado (R$) *' : 'Valor (R$) *'}</label>
               <input
                 inputMode="decimal"
                 value={valorTexto}
@@ -140,6 +148,18 @@ export function ContaFormModal({
           )}
 
           {recorrente && <p className="field-hint">Despesa de todo mês: a alteração vale para este mês e os seguintes.</p>}
+
+          {(conta ? recorrente : semPrazo) && (
+            <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+              <input type="checkbox" checked={valorVariavel} onChange={(e) => setValorVariavel(e.target.checked)} style={{ marginTop: 4 }} />
+              <span>
+                O valor muda todo mês (energia, água, plano de saúde…)
+                <span className="field-hint" style={{ display: 'block' }}>
+                  A conta é lembrada todo mês com o último valor como estimativa, e você informa o valor certo na hora de pagar.
+                </span>
+              </span>
+            </label>
+          )}
 
           {!conta && (
             <div className="field">

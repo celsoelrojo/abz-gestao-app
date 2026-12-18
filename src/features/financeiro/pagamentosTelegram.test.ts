@@ -15,9 +15,9 @@ describe('mensagensPagamentos', () => {
       conta({ descricao: 'Cerveja', categoria: 'Mercadoria – Bebidas', valor: 1234.5 }),
       conta({ descricao: 'Luz <mês>', valor: 300 }),
     ])
-    expect(texto).toContain('Compras (mercadorias)</b> · R$ 1.234,50')
-    expect(texto).toContain('Despesas</b> · R$ 300,00')
-    expect(texto).toContain('• Luz &lt;mês&gt;: <b>R$ 300,00</b>')
+    expect(texto).toContain('Compras (mercadorias)</b> · R$1.234,50')
+    expect(texto).toContain('Despesas</b> · R$300,00')
+    expect(texto).toContain('• Luz &lt;mês&gt;: <b>R$300,00</b>')
     expect(texto).toContain('venceu em 10/12/2026')
   })
   it('divide quando passa do limite do Telegram', () => {

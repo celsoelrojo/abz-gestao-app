@@ -5,7 +5,7 @@ import { SetorFiltroSelect } from '../../components/SetorFiltroSelect'
 import { CotacaoEditor } from '../estoque/CotacaoEditor'
 import { itemDeCotacao, novaCotacaoVazia, tituloPadrao, type CotacaoEstado } from '../estoque/cotacaoHelpers'
 import { visibleCategorias } from '../estoque/estoqueAccess'
-import { agruparPorCampo, estoqueQuantidadeLabel, nomeComMarca, ordenarPorTitulo } from '../estoque/estoqueHelpers'
+import { agruparPorCampo, estoqueQuantidadeLabel, nomeComMarca, ordenarPorTitulo, saldoLegivel } from '../estoque/estoqueHelpers'
 import { useFichasProducao } from '../fichas/useFichasProducao'
 import { calcularNecessidade } from './necessidadeCompra'
 import { useEstoqueItens } from '../estoque/useEstoque'
@@ -164,7 +164,7 @@ export function ListaComprasTab() {
                   <div className="manage-row-info">
                     <strong>{nomeComMarca(item)}</strong>
                     <span>
-                      Atual: {estoqueQuantidadeLabel(Number(item.quantidade), item.unidade)}
+                      Atual: {saldoLegivel(item)}
                       {item.medio != null ? ` · Médio: ${estoqueQuantidadeLabel(Number(item.medio), item.unidade)}` : ''} · Comprar:{' '}
                       <strong>{estoqueQuantidadeLabel(compra.quantidade, item.unidade)}</strong>
                     </span>

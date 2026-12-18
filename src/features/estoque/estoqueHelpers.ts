@@ -11,14 +11,15 @@ import {
 // unidade tem seu próprio sufixo/plural; sem correspondência cai no genérico
 // "X unidades".
 export function estoqueQuantidadeLabel(quantidade: number, unidade: EstoqueUnidade): string {
-  if (unidade === 'Litro') return `${quantidade}L`
-  if (unidade === 'Mililitro') return `${quantidade}ml`
-  if (unidade === 'Quilo') return `${quantidade}kg`
-  if (unidade === 'Grama') return `${quantidade}g`
-  if (unidade === 'Caixa') return `${quantidade} ${quantidade === 1 ? 'caixa' : 'caixas'}`
-  if (unidade === 'Pacote') return `${quantidade} ${quantidade === 1 ? 'pacote' : 'pacotes'}`
-  if (unidade === 'Fardo') return `${quantidade} ${quantidade === 1 ? 'fardo' : 'fardos'}`
-  return `${quantidade} unidades`
+  const n = quantidade.toLocaleString('pt-BR', { maximumFractionDigits: 3, useGrouping: false })
+  if (unidade === 'Litro') return `${n}L`
+  if (unidade === 'Mililitro') return `${n}ml`
+  if (unidade === 'Quilo') return `${n}kg`
+  if (unidade === 'Grama') return `${n}g`
+  if (unidade === 'Caixa') return `${n} ${quantidade === 1 ? 'caixa' : 'caixas'}`
+  if (unidade === 'Pacote') return `${n} ${quantidade === 1 ? 'pacote' : 'pacotes'}`
+  if (unidade === 'Fardo') return `${n} ${quantidade === 1 ? 'fardo' : 'fardos'}`
+  return `${n} ${quantidade === 1 ? 'unidade' : 'unidades'}`
 }
 
 const round3 = (n: number) => Math.round(n * 1000) / 1000
@@ -259,6 +260,12 @@ export function descricaoSaldoEmbalagem(item: ItemEmbalagem): string | null {
   if (s.soltas === 0) return s.embalagens === 0 ? `0 ${nome}s` : fechados
   if (s.embalagens === 0) return `1 ${nome} aberto com ${s.soltas} un`
   return `${fechados} e 1 aberto com ${s.soltas} un`
+}
+
+// Saldo para ler: embalagem com unidades por embalagem sai em fechados/soltas
+// ("5 pacotes fechados e 1 aberto com 3 un"), nunca como "5,375 pacotes".
+export function saldoLegivel(item: ItemEmbalagem): string {
+  return descricaoSaldoEmbalagem(item) ?? estoqueQuantidadeLabel(Number(item.quantidade), item.unidade)
 }
 
 // Mesma descrição, com o total de unidades no fim: "3 fardos fechados e 1 aberto com 4 un (40 unidades)".

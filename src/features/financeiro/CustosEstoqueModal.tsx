@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEstoqueItens } from '../estoque/useEstoque'
-import { formatCusto, formatQuantidade, itemContaNoCmv } from './cmvHelpers'
+import { formatCusto, itemContaNoCmv } from './cmvHelpers'
+import { saldoLegivel } from '../estoque/estoqueHelpers'
 import { parseValorBR } from './contaHelpers'
 import { ESTOQUE_CUSTOS_KEY, salvarCusto, useEstoqueCustos } from './useCmv'
 import type { EstoqueCustoRow, EstoqueItemRow } from '../../types/database'
@@ -127,7 +128,7 @@ function LinhaCusto({ item, custo, onSaved }: { item: EstoqueItemRow; custo?: Es
           {item.marca ? ` · ${item.marca}` : ''}
         </strong>
         <span>
-          Saldo atual: {formatQuantidade(item.quantidade)} {item.unidade.toLowerCase()}
+          Saldo atual: {saldoLegivel(item)}
           {custo ? ` · ${formatCusto(custo.custo_unitario)} por ${item.unidade.toLowerCase()} (${custo.origem === 'nota' ? 'da última nota' : custo.origem === 'ficha' ? 'da ficha de produção' : 'digitado'})` : ''}
         </span>
         {erro && <span className="login-error">{erro}</span>}

@@ -48,8 +48,10 @@ export function parseValorBR(texto: string, casas = 2): number | null {
   return Number.isFinite(n) ? Math.round(n * fator) / fator : null
 }
 
+// Sempre "R$1.234,56": sem espaço depois do R$ e com 2 casas depois da vírgula.
 export function formatBRL(valor: number): string {
-  return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+  const numero = Math.abs(valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  return `${valor < 0 && Number(numero.replace(/\./g, '').replace(',', '.')) > 0 ? '-' : ''}R$${numero}`
 }
 
 // Soma `meses` meses a uma data ISO mantendo o dia; se o mês de destino é mais

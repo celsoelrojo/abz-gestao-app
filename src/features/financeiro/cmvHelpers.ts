@@ -1,5 +1,5 @@
 import { HORA_VIRADA_DIA } from '../../lib/date'
-import { somarDias } from './contaHelpers'
+import { formatBRL, somarDias } from './contaHelpers'
 import type { ContaPagarRow, EstoqueItemRow, FaturamentoDiaRow } from '../../types/database'
 
 // CMV = estoque inicial + compras − estoque final;  CMV % = CMV ÷ faturamento.
@@ -201,9 +201,10 @@ export function formatPercent(valor: number): string {
   return `${valor.toFixed(1).replace('.', ',')}%`
 }
 
-// Custo por unidade: R$ com 2 a 4 casas ("R$ 0,0312", "R$ 120,00").
+// Custo por unidade, no mesmo formato de todo valor em reais ("R$120,00").
+// Só a exibição arredonda: as contas seguem com todas as casas.
 export function formatCusto(valor: number): string {
-  return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 4 })
+  return formatBRL(valor)
 }
 
 // Quantidade com até 3 casas, sem zeros sobrando ("12,5", "4").

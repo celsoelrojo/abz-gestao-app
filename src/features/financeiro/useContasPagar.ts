@@ -104,15 +104,22 @@ export function useRecorrencias() {
   return useQuery({
     queryKey: RECORRENCIAS_KEY,
     queryFn: async () => {
-      const { data, error } = await supabase.from('contas_recorrencias').select('grupo_id')
+      const { data, error } = await supabase.from('contas_recorrencias').select('grupo_id, valor_variavel')
       if (error) throw error
-      return new Set((data as { grupo_id: string }[]).map((r) => r.grupo_id))
+      // grupo -> o valor muda todo mês?
+      return new Map((data as { grupo_id: string; valor_variavel: boolean }[]).map((r) => [r.grupo_id, r.valor_variavel] as const))
     },
   })
 }
 
-export async function criarDespesaRecorrente(input: ContaInput): Promise<void> {
-  const { error } = await supabase.rpc('criar_despesa_recorrente', { p_conta: { ...input } })
+export async function criarDespesaRecorrente(input: ContaInput, valorVariavel = false): Promise<void> {
+  const { error } = await supabase.rpc('criar_despesa_recorrente', { p_conta: { ...input, valor_variavel: valorVariavel } })
+  if (error) throw error
+}
+
+// "O valor muda todo mês" (energia, água, plano de saúde): liga ou desliga na série toda.
+export async function definirValorVariavel(grupoId: string, variavel: boolean): Promise<void> {
+  const { error } = await supabase.rpc('definir_valor_variavel', { p_grupo: grupoId, p_variavel: variavel })
   if (error) throw error
 }
 
@@ -150,9 +157,12 @@ export interface PagamentoInput {
 }
 
 export async function registrarPagamento(id: string, p: PagamentoInput): Promise<void> {
+  // Conta de valor variável: o valor pago vira o valor da conta (e o ponto de partida do próximo mês).
+  const { error: erroValor } = await supabase.from('contas_pagar').update({ valor: p.valorPago }).eq('id', id).eq('valor_estimado', true)
+  if (erroValor) throw erroValor
   const { data, error } = await supabase
     .from('contas_pagar')
-    .update({ pago_em: p.pagoEm, valor_pago: p.valorPago, forma_pagamento: p.formaPagamento })
+    .update({ pago_em: p.pagoEm, valor_pago: p.valorPago, forma_pagamento: p.formaPagamento, valor_estimado: false })
     .eq('id', id)
     .select('id')
   if (error) throw error

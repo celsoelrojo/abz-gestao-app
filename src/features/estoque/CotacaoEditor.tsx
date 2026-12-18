@@ -3,7 +3,6 @@ import { useQueryClient } from '@tanstack/react-query'
 import { isoDate } from '../../lib/date'
 import { avisar, confirmar } from '../../store/confirmStore'
 import { formatBRL, parseValorBR } from '../financeiro/contaHelpers'
-import { formatQuantidade } from '../financeiro/cmvHelpers'
 import {
   escolherMaisBarato,
   itemDeCotacao,
@@ -19,7 +18,7 @@ import {
 import { COTACOES_KEY, gerarPedidosDaCotacao, lerCotacaoDeImagem, salvarCotacao } from './useCotacoes'
 import { idsDosProdutos } from '../compras/fornecedorHelpers'
 import { useFornecedores } from '../compras/useFornecedores'
-import { nomeComMarca, sugestaoCompra } from './estoqueHelpers'
+import { nomeComMarca, saldoLegivel, sugestaoCompra } from './estoqueHelpers'
 import { PEDIDOS_COMPRA_KEY, usePedidosCompra } from './usePedidosCompra'
 import { useEstoqueItens } from './useEstoque'
 import { CategoriaFiltroSelect } from './CategoriaFiltroSelect'
@@ -330,7 +329,7 @@ export function CotacaoEditor({
                   <div className="manage-row-info">
                     <strong>{nomeComMarca(i)}</strong>
                     <span>
-                      {i.categoria} · saldo {formatQuantidade(i.quantidade)} {i.unidade.toLowerCase()}
+                      {i.categoria} · saldo {saldoLegivel(i)}
                     </span>
                   </div>
                 </button>

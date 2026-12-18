@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { formatBRL } from '../financeiro/contaHelpers'
 import { useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabaseClient'
 import { confirmar } from '../../store/confirmStore'
@@ -77,7 +78,7 @@ export function FreelancerEscalaTab() {
             {e.setor} · {e.periodo}
             {e.hora_inicio || e.hora_fim ? ` · ${e.hora_inicio ?? '—'}–${e.hora_fim ?? '—'}` : ''}
             {e.funcao_turno ? ` · ${e.funcao_turno}` : ''}
-            {e.valor_pagamento != null ? ` · R$ ${e.valor_pagamento.toFixed(2)}` : ''}
+            {e.valor_pagamento != null ? ` · ${formatBRL(e.valor_pagamento)}` : ''}
           </span>
         </div>
         <div className="manage-row-actions">

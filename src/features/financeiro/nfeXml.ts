@@ -1,4 +1,5 @@
 import { sanearNota, type NotaLida } from './notaHelpers'
+import { formatBRL } from './contaHelpers'
 
 // Importação do XML de uma NF-e/NFC-e (o arquivo que o fornecedor manda por
 // e-mail). Dados exatos, sem IA: o resultado é o mesmo tipo `NotaLida` da leitura
@@ -66,7 +67,7 @@ export function lerXmlNfe(xml: string): NotaLida {
   const obsDup =
     duplicatas.length > 1
       ? `Nota parcelada em ${duplicatas.length} duplicatas: ` +
-        duplicatas.map((d) => `${d.venc.split('-').reverse().join('/')} – R$ ${d.valor.toFixed(2).replace('.', ',')}`).join('; ') +
+        duplicatas.map((d) => `${d.venc.split('-').reverse().join('/')} – ${formatBRL(d.valor)}`).join('; ') +
         '. Esta conta usa o valor total e a primeira data.'
       : ''
 

@@ -527,6 +527,8 @@ export type EstoqueItemRow = {
   volume_padrao: number | null
   volume_padrao_unidade: EstoqueUnidade | null
   unidades_por_embalagem: number | null
+  // Mínimo/médio/máximo digitados em unidades (só pacote, caixa e fardo); guardados em embalagens.
+  limites_em_unidades: boolean
   condicao_armazenamento: EstoqueCondicaoArmazenamento | null
   prazo_validade: number | null
   unidade_validade: UnidadeValidade | null
@@ -761,6 +763,8 @@ export type ContaPagarRow = {
   pago_em: string | null
   valor_pago: number | null
   forma_pagamento: string | null
+  // Despesa de valor variável: o valor é estimativa até o pagamento.
+  valor_estimado: boolean
   // Data da compra (competência do CMV); vazia = vale o vencimento.
   data_compra: string | null
   criado_por: string | null
@@ -961,7 +965,7 @@ export type Database = {
       clientes: TableDef<ClienteRow>
       requisicoes: TableDef<RequisicaoRow>
       contas_pagar: TableDef<ContaPagarRow>
-      contas_recorrencias: TableDef<{ grupo_id: string; dia: number; gerado_ate: string; created_at: string }>
+      contas_recorrencias: TableDef<{ grupo_id: string; dia: number; gerado_ate: string; created_at: string; valor_variavel: boolean }>
       nota_mapeamentos: TableDef<NotaMapeamentoRow>
       solicitacoes_exclusao: TableDef<SolicitacaoExclusaoRow>
       notificacao_destinos: TableDef<NotificacaoDestinoRow>
@@ -1022,6 +1026,7 @@ export type Database = {
       criar_produtos_outros: { Args: { p_itens: Record<string, unknown>[] }; Returns: undefined }
       anexar_espelho: { Args: { p_pedido_id: string; p_path: string }; Returns: undefined }
       criar_despesa_recorrente: { Args: { p_conta: Record<string, unknown> }; Returns: undefined }
+      definir_valor_variavel: { Args: { p_grupo: string; p_variavel: boolean }; Returns: undefined }
       vincular_produto_outros: {
         Args: { p_outros_id: string; p_destino_id: string; p_quantidade: number; p_fator: number }
         Returns: undefined

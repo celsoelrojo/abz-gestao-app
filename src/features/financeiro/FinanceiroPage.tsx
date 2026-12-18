@@ -153,9 +153,10 @@ export function FinanceiroPage({ tipo }: { tipo: TipoConta }) {
               <span className="badge-status badge-status-pendente">{c.categoria}</span>
               {idsDeCompra.has(c.id) && <span className="badge-status badge-status-ativa">Compra de produtos</span>}
             {repeteTodoMes(c) && <span className="badge-status badge-status-ativa">Todo mês</span>}
+              {c.valor_estimado && !c.pago_em && <span className="badge-status badge-status-pendente">Valor a confirmar</span>}
             </span>
             <span style={{ display: 'block' }}>
-              {formatBRL(c.valor)} · vence {formatDateBR(c.vencimento)}
+              {c.valor_estimado && !c.pago_em ? `≈ ${formatBRL(c.valor)} (estimado)` : formatBRL(c.valor)} · vence {formatDateBR(c.vencimento)}
               {c.fornecedor ? ` · ${c.fornecedor}` : ''}
             </span>
             {c.pago_em && (
@@ -318,6 +319,7 @@ export function FinanceiroPage({ tipo }: { tipo: TipoConta }) {
           tipo={tipo}
           conta={editing}
           recorrente={!!editing && repeteTodoMes(editing)}
+          valorVariavelInicial={!!editing?.grupo_id && !!recorrencias?.get(editing.grupo_id)}
           onClose={() => {
             setCreating(false)
             setEditing(null)

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   contaFormError,
+  formatBRL,
   gerarVencimentos,
   ordenarEmAberto,
   parseValorBR,
@@ -13,6 +14,7 @@ import type { ContaPagarRow } from '../../types/database'
 
 function conta(p: Partial<ContaPagarRow>): ContaPagarRow {
   return {
+    valor_estimado: false,
     id: 'c',
     descricao: 'Energia',
     fornecedor: null,
@@ -116,5 +118,14 @@ describe('contaFormError', () => {
     expect(contaFormError({ ...ok, valor: 0 })).not.toBeNull()
     expect(contaFormError({ ...ok, vencimento: '' })).not.toBeNull()
     expect(contaFormError({ ...ok, repeticoes: 61 })).not.toBeNull()
+  })
+})
+
+describe('formatBRL', () => {
+  it('usa R$ colado no número, sempre com 2 casas', () => {
+    expect(formatBRL(1234.5)).toBe('R$1.234,50')
+    expect(formatBRL(0)).toBe('R$0,00')
+    expect(formatBRL(0.0312)).toBe('R$0,03')
+    expect(formatBRL(-207.76)).toBe('-R$207,76')
   })
 })

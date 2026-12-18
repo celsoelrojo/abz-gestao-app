@@ -7,8 +7,7 @@ import {
   agruparPorCampo,
   agruparPorSetor,
   estoqueItemCritico,
-  descricaoSaldoEmbalagem,
-  estoqueQuantidadeLabel,
+  saldoLegivel,
   estoqueUnidadesIndividuais,
   estoqueVolumeLabel,
   estoqueVolumeTotal,
@@ -150,7 +149,7 @@ function EstoqueItemRowView({
           {item.marca ? ` — ${item.marca}` : ''}
         </strong>
         <span style={{ display: 'block' }}>
-          {descricaoSaldoEmbalagem(item) ?? estoqueQuantidadeLabel(item.quantidade, item.unidade)} em estoque · {rotuloSetores(item)}
+          {saldoLegivel(item)} em estoque · {rotuloSetores(item)}
           {item.validade ? ` · Validade: ${formatDateBR(item.validade)}` : ''}
         </span>
         {totais.length > 0 && <span style={{ display: 'block' }}>{totais.join(' · ')}</span>}
@@ -222,7 +221,7 @@ function AjustarQuantidadeModal({
           </button>
         </div>
         <form className="modal-body" onSubmit={handleSubmit}>
-          <p className="field-hint">Saldo atual: {estoqueQuantidadeLabel(item.quantidade, item.unidade)}</p>
+          <p className="field-hint">Saldo atual: {saldoLegivel(item)}</p>
           <div className="field">
             <label>Nova quantidade * ({item.unidade})</label>
             <CampoQuantidade unidade={item.unidade} valor={novaQuantidade} onValor={setNovaQuantidade}

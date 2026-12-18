@@ -1,4 +1,5 @@
 import { textoQuantidade } from '../estoque/subUnidade'
+import { formatBRL } from '../financeiro/contaHelpers'
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEstoqueItens } from '../estoque/useEstoque'
@@ -94,7 +95,7 @@ function FichaInfo({ ficha, estoqueItens }: { ficha: FichaProducaoRow; estoqueIt
               <div className="manage-row-info">
                 <strong>{item?.title ?? '(produto não encontrado)'}</strong>
                 <span>
-                  Qtd: {textoQuantidade(ing.quantidade, item)} · Custo: R$ {calcProducaoIngredienteCustoTotal(ing).toFixed(2)}
+                  Qtd: {textoQuantidade(ing.quantidade, item)} · Custo: {formatBRL(calcProducaoIngredienteCustoTotal(ing))}
                   {ing.percentualPerda != null ? ` · Perda: ${ing.percentualPerda}%` : ''}
                 </span>
               </div>
@@ -103,7 +104,7 @@ function FichaInfo({ ficha, estoqueItens }: { ficha: FichaProducaoRow; estoqueIt
         })}
         {ficha.ingredientes.length === 0 && <div className="empty-state">Nenhum ingrediente cadastrado.</div>}
       </div>
-      {ficha.ingredientes.length > 0 && <p className="field-hint">Custo total da receita: R$ {custoTotalReceita.toFixed(2)}</p>}
+      {ficha.ingredientes.length > 0 && <p className="field-hint">Custo total da receita: {formatBRL(custoTotalReceita)}</p>}
 
       <h4 className="section-label">Modo de preparo</h4>
       <div className="manage-list">

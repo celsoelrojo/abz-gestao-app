@@ -17,7 +17,7 @@ export function PagarModal({
   onSaved: () => Promise<void>
 }) {
   const [pagoEm, setPagoEm] = useState(isoDate(new Date()))
-  const [valorTexto, setValorTexto] = useState(conta.valor.toFixed(2).replace('.', ','))
+  const [valorTexto, setValorTexto] = useState(conta.valor_estimado ? '' : conta.valor.toFixed(2).replace('.', ','))
   const [forma, setForma] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -50,8 +50,9 @@ export function PagarModal({
         </div>
         <form className="modal-body" onSubmit={handleSubmit}>
           <p>
-            <strong>{conta.descricao}</strong> · {formatBRL(conta.valor)}
+            <strong>{conta.descricao}</strong> · {conta.valor_estimado ? `valor estimado ${formatBRL(conta.valor)}` : formatBRL(conta.valor)}
           </p>
+          {conta.valor_estimado && <p className="field-hint">O valor muda todo mês: informe o valor que veio na conta deste mês.</p>}
           <div className="field-row">
             <div className="field">
               <label>Data do pagamento *</label>
@@ -59,7 +60,14 @@ export function PagarModal({
             </div>
             <div className="field">
               <label>Valor pago (R$) *</label>
-              <input inputMode="decimal" value={valorTexto} onChange={(e) => setValorTexto(e.target.value)} required />
+              <input
+                inputMode="decimal"
+                value={valorTexto}
+                onChange={(e) => setValorTexto(e.target.value)}
+                placeholder={conta.valor_estimado ? 'Valor da conta' : undefined}
+                autoFocus={conta.valor_estimado}
+                required
+              />
             </div>
           </div>
           <div className="field">

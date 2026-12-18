@@ -1,4 +1,5 @@
 import { textoQuantidade } from '../estoque/subUnidade'
+import { formatBRL } from '../financeiro/contaHelpers'
 import { useEffect, useState } from 'react'
 import { useEstoqueItens } from '../estoque/useEstoque'
 import { calcFichaCustos, calcIngredienteCustoTotal, calcIngredienteCustoUnitario } from './fichaHelpers'
@@ -61,9 +62,8 @@ export function FichaTecnicaDetailModal({ ficha, onClose }: { ficha: FichaLike; 
                       {temCusto && 'qtdBase' in ing && (
                         <>
                           {' '}
-                          · Custo total: R${' '}
-                          {calcIngredienteCustoTotal(ing as FichaTecnicaRow['ingredientes'][number]).toFixed(2)} (unit. R${' '}
-                          {calcIngredienteCustoUnitario(ing as FichaTecnicaRow['ingredientes'][number]).toFixed(4)})
+                          · Custo total: {formatBRL(calcIngredienteCustoTotal(ing as FichaTecnicaRow['ingredientes'][number]))} (unit.{' '}
+                          {formatBRL(calcIngredienteCustoUnitario(ing as FichaTecnicaRow['ingredientes'][number]))})
                         </>
                       )}
                     </span>
@@ -76,9 +76,9 @@ export function FichaTecnicaDetailModal({ ficha, onClose }: { ficha: FichaLike; 
 
           {custos && (
             <p className="field-hint" style={{ marginTop: 8 }}>
-              Custo total da receita: R$ {custos.custoTotalReceita.toFixed(2)} · Preço sugerido:{' '}
-              {(ficha as FichaTecnicaRow).preco_sugerido != null ? `R$ ${(ficha as FichaTecnicaRow).preco_sugerido!.toFixed(2)}` : '—'} ·
-              Lucro bruto: {custos.lucroBruto == null ? '—' : `R$ ${custos.lucroBruto.toFixed(2)}`} · Margem:{' '}
+              Custo total da receita: {formatBRL(custos.custoTotalReceita)} · Preço sugerido:{' '}
+              {(ficha as FichaTecnicaRow).preco_sugerido != null ? formatBRL((ficha as FichaTecnicaRow).preco_sugerido!) : '—'} ·
+              Lucro bruto: {custos.lucroBruto == null ? '—' : formatBRL(custos.lucroBruto)} · Margem:{' '}
               {custos.margemEstimada == null ? '—' : `${custos.margemEstimada.toFixed(1)}%`}
             </p>
           )}

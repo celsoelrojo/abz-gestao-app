@@ -1,4 +1,5 @@
 import { CampoQuantidade } from '../estoque/CampoQuantidade'
+import { formatBRL } from '../financeiro/contaHelpers'
 import { itemNoSetor } from '../estoque/setoresProduto'
 import { useMemo, useState, type FormEvent } from 'react'
 import { useAuthStore } from '../../store/authStore'
@@ -279,7 +280,7 @@ export function FichaTecnicaFormModal({
                     <span className="task-meta">
                       {ing.precoBase == null
                         ? ing.estoqueItemId && 'Sem preço: informe no cadastro do produto.'
-                        : `Custo unit.: R$ ${calcIngredienteCustoUnitario(ing).toFixed(4)} · Total: R$ ${calcIngredienteCustoTotal(ing).toFixed(2)}`}
+                        : `Custo unit.: ${formatBRL(calcIngredienteCustoUnitario(ing))} · Total: ${formatBRL(calcIngredienteCustoTotal(ing))}`}
                     </span>
                   </div>
                 </div>
@@ -301,8 +302,8 @@ export function FichaTecnicaFormModal({
             </div>
           </div>
           <p className="field-hint">
-            Custo total da receita: R$ {custos.custoTotalReceita.toFixed(2)} · Lucro bruto:{' '}
-            {custos.lucroBruto == null ? '—' : `R$ ${custos.lucroBruto.toFixed(2)}`} · Margem estimada:{' '}
+            Custo total da receita: {formatBRL(custos.custoTotalReceita)} · Lucro bruto:{' '}
+            {custos.lucroBruto == null ? '—' : formatBRL(custos.lucroBruto)} · Margem estimada:{' '}
             {custos.margemEstimada == null ? '—' : `${custos.margemEstimada.toFixed(1)}%`}
           </p>
 

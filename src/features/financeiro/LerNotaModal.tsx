@@ -37,6 +37,7 @@ import {
   useNotaMapeamentos,
 } from './useNotaFiscal'
 import { formatCusto, formatQuantidade } from './cmvHelpers'
+import { saldoLegivel } from '../estoque/estoqueHelpers'
 import { ProdutoNotaPicker } from './ProdutoNotaPicker'
 import { NovoProdutoNotaModal } from './NovoProdutoNotaModal'
 import type { ContaPagarRow, EstoqueItemRow } from '../../types/database'
@@ -667,7 +668,7 @@ export function LerNotaModal({
                             <strong>{prod.title}</strong>
                             {prod.marca ? ` · ${prod.marca}` : ''}
                             <span className="field-hint" style={{ display: 'inline', marginLeft: 6 }}>
-                              saldo {formatQuantidade(prod.quantidade)} {prod.unidade.toLowerCase()}
+                              saldo {saldoLegivel(prod)}
                             </span>
                           </span>
                           {l.origem === 'sugerido' && <span className="badge-status badge-status-pendente">Sugerido, confira</span>}

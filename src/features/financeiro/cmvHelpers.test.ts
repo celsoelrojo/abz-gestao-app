@@ -19,6 +19,7 @@ import type { ContaPagarRow } from '../../types/database'
 
 function conta(p: Partial<ContaPagarRow>): ContaPagarRow {
   return {
+    valor_estimado: false,
     id: 'c',
     descricao: 'Compra',
     fornecedor: null,

@@ -15,7 +15,7 @@ export interface ContaAviso {
 
 const LIMITE = 3500 // o Telegram corta em 4096
 
-const brl = (v: number) => 'R$ ' + v.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+const brl = (v: number) => 'R$' + v.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.')
 const dataBr = (iso: string) => iso.split('-').reverse().join('/')
 
 // Mesma regra de src/features/financeiro/tipoConta.ts (ehCompra).
